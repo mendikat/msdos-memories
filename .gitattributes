@@ -1,0 +1,16 @@
+# Texto: LF en el repositorio y en la copia de trabajo
+* text=auto eol=lf
+
+# Ficheros de 4DOS: se copian a discos de DOS tal cual (CRLF), sin modificar
+src/Emu.App/4dos/** -text
+
+# Binarios
+*.png binary
+*.ico binary
+*.img binary
+*.iso binary
+*.zip binary
+*.7z binary
+*.exe binary
+*.com binary
+*.dll binary
