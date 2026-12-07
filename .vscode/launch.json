@@ -1,0 +1,99 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "MS-DOS Memories (con depurador: ~4 veces más lento)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-app-release",
+      "program": "${workspaceFolder}/src/Emu.App/bin/Release/net10.0-windows/MsDosMemories.exe",
+      "cwd": "${workspaceFolder}/src/Emu.App/bin/Release/net10.0-windows",
+      "console": "internalConsole",
+      "justMyCode": false,
+      "suppressJITOptimizations": false,
+      "stopAtEntry": false
+    },
+    {
+      "name": "MS-DOS Memories (Debug, lento: solo para depurar)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-app",
+      "program": "${workspaceFolder}/src/Emu.App/bin/Debug/net10.0-windows/MsDosMemories.exe",
+      "cwd": "${workspaceFolder}/src/Emu.App/bin/Debug/net10.0-windows",
+      "console": "internalConsole",
+      "justMyCode": true,
+      "stopAtEntry": false
+    },
+    {
+      "name": "Arranque sin interfaz (Emu.Boot)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-boot",
+      "program": "${workspaceFolder}/tools/Emu.Boot/bin/Debug/net10.0/Emu.Boot.dll",
+      "args": ["${input:image}", "${input:seconds}", "--cpu", "${input:cpu}"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Suite de CPU 386 (Emu.CpuTest)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-cputest",
+      "program": "${workspaceFolder}/tools/Emu.CpuTest/bin/Debug/net10.0/Emu.CpuTest.dll",
+      "args": ["--suite", "386", "--only", "${input:opcodes}", "--show", "5"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Suite de CPU 8088 (Emu.CpuTest)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-cputest",
+      "program": "${workspaceFolder}/tools/Emu.CpuTest/bin/Debug/net10.0/Emu.CpuTest.dll",
+      "args": ["--only", "${input:opcodes}", "--show", "5"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Adjuntar a un proceso",
+      "type": "coreclr",
+      "request": "attach",
+      "processId": "${command:pickProcess}"
+    }
+  ],
+  "inputs": [
+    {
+      "id": "image",
+      "type": "pickString",
+      "description": "Imagen de disco duro",
+      "options": [
+        "F:/programas/emuladores/dosbox/dos/hd622.img",
+        "F:/programas/emuladores/dosbox/dos/hd507.img",
+        "F:/programas/emuladores/dosbox/dos/hd401.img"
+      ],
+      "default": "F:/programas/emuladores/dosbox/dos/hd622.img"
+    },
+    {
+      "id": "seconds",
+      "type": "promptString",
+      "description": "Segundos emulados",
+      "default": "15"
+    },
+    {
+      "id": "cpu",
+      "type": "pickString",
+      "description": "CPU",
+      "options": ["386", "286", "80186", "8086"],
+      "default": "386"
+    },
+    {
+      "id": "opcodes",
+      "type": "promptString",
+      "description": "Ficheros de test separados por comas (386: 6601,0FA4 · 8088: 00,F6.7)",
+      "default": "00"
+    }
+  ]
+}

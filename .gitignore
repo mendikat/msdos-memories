@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+*.user
+testdata/
+*.overlay
+
+# Imágenes de MS-DOS (con derechos de autor)
+disquetes/
+*.antes-select

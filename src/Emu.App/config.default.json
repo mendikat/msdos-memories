@@ -1,0 +1,43 @@
+{
+  "activeProfile": "6.22",
+  "profiles": {
+    "6.22": {
+      "displayName": "MS-DOS 6.22",
+      "hardDisk": "F:/programas/emuladores/dosbox/dos/hd622.img",
+      "floppies": [
+        "disquetes/6.22/disk1.img",
+        "disquetes/6.22/disk2.img",
+        "disquetes/6.22/disk3.img",
+        "disquetes/6.22/disk4.img"
+      ]
+    },
+    "5.0": {
+      "displayName": "MS-DOS 5.0",
+      "hardDisk": "F:/programas/emuladores/dosbox/dos/hd507.img",
+      "floppies": [
+        "disquetes/5.0/disk1.img",
+        "disquetes/5.0/disk2.img",
+        "disquetes/5.0/disk3.img"
+      ]
+    },
+    "4.01": {
+      "displayName": "MS-DOS 4.01",
+      "hardDisk": "F:/programas/emuladores/dosbox/dos/hd401.img",
+      "floppies": [
+        "disquetes/4.01/disk1.img",
+        "disquetes/4.01/disk2.img",
+        "disquetes/4.01/disk3.img"
+      ]
+    },
+    "3.31": {
+      "displayName": "MS-DOS 3.31",
+      "hardDisk": "F:/programas/emuladores/dosbox/dos/hd331.img",
+      "floppies": [
+        "disquetes/3.31/disk1.img"
+      ]
+    }
+  },
+  "machine": { "cpu": "I80386", "memoryMB": 32, "cyclesPerMs": 10000 },
+  "writeMode": "Overlay",
+  "mounts": []
+}

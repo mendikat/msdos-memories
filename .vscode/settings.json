@@ -1,0 +1,10 @@
+{
+  "dotnet.defaultSolution": "MsDosMemories.slnx",
+  "files.exclude": {
+    "**/bin": true,
+    "**/obj": true
+  },
+  "search.exclude": {
+    "testdata": true
+  }
+}

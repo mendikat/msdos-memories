@@ -1,0 +1,283 @@
+# MS-DOS Memories
+
+Emulador de PC en C# (.NET 10 + WPF) que arranca el MS-DOS original desde imágenes de disco (probado con 3.31, 4.01, 5.0 y 6.22).
+
+## Estructura
+
+| Proyecto | Contenido |
+|---|---|
+| `src/Emu.Core` | CPU x86 (`X86/`), buses de memoria y E/S (`Bus/`), planificador de eventos (`Timing/`) |
+| `src/Emu.Hardware` | PIC 8259 ×2, PIT 8254, DMA 8237, teclado 8042, CMOS/RTC, VGA y S3 Trio64, tarjetas de sonido (`Audio/`) |
+| `src/Emu.Storage` | Imágenes de disco, overlay de escritura, geometría CHS, lector FAT12/16, importación de disquetes y archivos comprimidos |
+| `src/Emu.Machine` | BIOS emulado (`Bios/`), redirector de red de DOS (`Dos/`), máquina completa, bucle en tiempo real, renderizado de texto |
+| `src/Emu.HostFs` | Carpetas del anfitrión vistas desde DOS (nombres 8.3, atributos, fechas) e imágenes ISO 9660 |
+| `src/Emu.Config` | `config.json`: perfiles por versión, máquina, unidades montadas |
+| `src/Emu.App` | Interfaz WPF (`MsDosMemories.exe`) |
+| `tools/Emu.CpuTest` | Ejecuta la suite SingleStepTests contra la CPU |
+| `tools/Emu.Boot` | Arranca una imagen sin interfaz y vuelca la pantalla (diagnóstico) |
+| `tests/Emu.Tests` | Tests xUnit |
+
+## Estado
+
+- [x] Fase 0: solución, configuración, ventana
+- [x] Fase 1: CPU 8086/80186. Pasa el 100 % de SingleStepTests 8088 v2 (3.007.000 casos)
+- [x] Fase 2: BIOS, PIC, PIT, teclado, CMOS, arranque. MS-DOS 6.22, 5.0 y 4.01 llegan a `C:\>`
+- [x] Fase 3: 386 (modo protegido, paginación, V86). HIMEM, DOS=HIGH, SMARTDRV y EMM386 (UMB + EMS) funcionan.
+  SingleStepTests 80386 en modo real: 1.758.680 de 1.758.699 casos (ver "Desviaciones conocidas")
+- [x] Fase 4: carpetas de Windows como unidades de DOS (P:, R:…) mediante el redirector de red (INT 2Fh AH=11h).
+  Funciona en 3.31, 4.01, 5.0 y 6.22, también bajo EMM386
+- [x] Fase 5: ventana de Configuración (máquina, perfiles, discos), discos duros nuevos, instalación de MS-DOS desde
+  disquetes (verificada de principio a fin con 6.22), arranque A:→C: como un BIOS real, guardar/descartar el overlay
+- [x] Fase 6: gráficos CGA/EGA/VGA. Memoria planar real en A0000h (modos de escritura 0-3, latches, chain-4),
+  modos BIOS 0-7, 0Dh-13h con las tablas de registros de IBM, INT 10h gráfico (píxeles, texto, paleta, AH=1Bh).
+  La imagen se genera a partir de los registros (no del número de modo), así que Mode X y la programación directa
+  de la VGA también se ven. Verificado con QBasic en SCREEN 1, 9, 12 y 13
+- [x] Fase 7: sonido y ratón. Altavoz del PC, AdLib (OPL2 en 388h), Sound Blaster 2.0 (220h, IRQ 7, DMA 1) con
+  controlador DMA 8237, salida por waveOut con ~100 ms de latencia como mucho; controlador de ratón INT 33h en el BIOS.
+  Verificado con QBasic (SOUND/PLAY/BEEP y menús con el ratón)
+- [x] Después: 486DX con coprocesador x87, SVGA (VESA) y S3 Trio64, Sound Blaster Pro 2 y 16, OPL3, MPU-401,
+  Gravis Ultrasound, CD-ROM, instantáneas, 4DOS y Windows 3.x (ver las secciones siguientes)
+
+## SVGA (VESA)
+
+El BIOS incluye VBE 1.2 con 2 MB de memoria de vídeo: modos de 256 colores 100h (640×400), 101h (640×480),
+103h (800×600) y 105h (1024×768), ventana de 64 KB en A0000h con cambio de banco (4F05h o llamada lejana a
+WinFuncPtr), longitud de línea (4F06h), inicio de imagen (4F07h) y paleta (4F09h). Sin búfer lineal.
+Verificado con un juego de DIV Games Studio en 640×480.
+
+### S3 Trio64
+
+**Pantalla → Tarjeta de vídeo → S3 Trio64** (necesita un 386 o superior) emula un chip concreto, el que reconocen
+los controladores de Windows 3.x y muchos programas de DOS:
+
+- Registros extendidos del CRTC y del secuenciador con sus bloqueos (CR38/CR39, SR08), identificación
+  (CR2D/CR2E = 8811h, CR30 = E1h), 2 MB (CR36), cambio de banco (CR35/CR51/CR6A), inicio de imagen y longitud de
+  línea extendidos, cursor por hardware (CR45-CR4F), búfer lineal en E0000000h y MMIO.
+- Motor gráfico compatible 8514/A (puertos xxE8h): líneas, rectángulos, BitBlt, patrones, transferencias
+  PIX_TRANS (monocromo y color), ROP, máscara de escritura y recorte.
+- VBE 2.0: modos de 256 colores, 15, 16 y 32 bits (100h-107h, 110h-117h) con búfer lineal.
+- La ROM de vídeo lleva la firma «S3 86C764».
+
+Aún no se ha probado con el controlador de Windows 3.x.
+
+## Pantalla completa
+
+**F11** o **Alt+Intro** (como en DOSBox) entran y salen; también el botón **Salir** de la barra que aparece al
+entrar y al llevar el ratón al borde de arriba. La imagen ocupa todo el monitor sin margen ni marco: estirada hasta
+los bordes (por defecto) o con su proporción 4:3, según **Pantalla → Imagen en pantalla completa**.
+
+## Colores del texto
+
+**Pantalla → Colores del texto** cambia el fondo y el color del texto normal de DOS: combinaciones (fósforo verde,
+ámbar, blanco sobre azul, papel…) o cada color por separado. Solo se sustituyen el negro (color 0) y el gris claro
+(color 7) del modo texto, así que los programas en color y los modos gráficos se ven como siempre. Se guarda en
+`config.json` (`display.textBackground` y `display.textForeground`, como `#RRGGBB`) y se aplica al momento.
+
+## Discos grandes y CD-ROM
+
+- **INT 13h extendido** (41h-48h, direccionamiento LBA): discos de más de 504 MB, sin el límite de CHS.
+- **CD-ROM:** menú **Unidades → Instalar una unidad de CD-ROM** e **Insertar una imagen ISO...** (ISO 9660). MSCDEX
+  está emulado (INT 2Fh AX=15xxh y un controlador «MSCD001» en la ROM), así que no hace falta cargar nada en
+  CONFIG.SYS ni AUTOEXEC.BAT. Solo datos: sin pistas de audio.
+
+## Copiar y pegar
+
+- **Ctrl+Mayús+arrastrar** con el ratón selecciona un rectángulo de la pantalla de texto; **Ctrl+Mayús+C** lo copia
+  (con todo el texto si no hay selección; en modo gráfico copia la imagen).
+- **Ctrl+Mayús+V** teclea el portapapeles en DOS, convertido a la página 437. **Edición → Detener el pegado** lo corta.
+- También en el menú **Edición**.
+
+## Instantáneas
+
+**Máquina → Instantáneas** guarda el estado completo de la máquina (CPU, memoria, dispositivos, sonido, eventos
+programados, ficheros abiertos) en `%APPDATA%\MsDosMemories\snapshots\*.mdmsnap` y lo recupera en el punto exacto.
+
+- Incluyen los sectores cambiados del overlay de C: y A:, así que al cargarla el disco vuelve a como estaba. Antes, el
+  overlay actual se copia como `*.overlay.antes-de-instantanea`.
+- Las carpetas del anfitrión y la ISO del CD se vuelven a montar, pero su contenido no se guarda.
+- Solo se cargan con la misma compilación del emulador que las guardó.
+
+## Velocidad: compila en Release
+
+La compilación Debug emula unas 5 veces más despacio (≈3,6 MIPS frente a ≈20): los juegos van lentos y el sonido
+se corta. En VS Code, la configuración **MS-DOS Memories** compila y lanza Release; la de Debug queda solo para
+depurar. La barra de estado avisa si la emulación no llega al 95 % de la velocidad real o si es una compilación Debug.
+
+Si el anfitrión no da para los ciclos configurados, el tiempo emulado sigue igualmente al reloj real (como
+`cycles=auto` de DOSBox): la CPU emulada ejecuta menos instrucciones por milisegundo y el resto del milisegundo pasa
+sin ejecutar, así que temporizadores, juegos y sonido mantienen su velocidad (como mucho bajan los fotogramas por
+segundo). La barra de estado muestra entonces «CPU al N % de lo configurado».
+
+## Sonido
+
+Todo el audio se genera en el hilo de emulación sincronizado con el tiempo emulado: cada dispositivo pide al mezclador
+que genere las muestras pendientes justo antes de cambiar su estado, así cada muestra sale con el estado que tenía en
+su instante (también el PWM del altavoz y los sonidos digitalizados por el DAC directo).
+
+- **Altavoz:** canal 2 del 8254 y puerto 61h. Cada muestra es la fracción exacta de tiempo en alto (fórmula cerrada
+  por modo del 8254), y los cambios a mitad de muestra se reparten con precisión, así que las notas y las voces
+  digitalizadas por PWM suenan limpias. Paso bajo suave (~9 kHz, el cono) y filtro de continua (el condensador).
+- **AdLib (OPL2):** 9 canales FM de 2 operadores, 4 formas de onda, ADSR, KSL/KSR, trémolo, vibrato, realimentación y
+  modo rítmico. Los temporizadores siguen el reloj emulado, que es lo que usan los juegos para detectarla.
+- **OPL3:** con la Sound Blaster Pro 2 o la 16 el chip FM es un OPL3 (18 canales, 8 formas de onda, estéreo, canales
+  de 4 operadores). Mientras el programa no activa el modo OPL3 se comporta como un OPL2.
+- **Sound Blaster** (220h, IRQ 7, DMA 1; la 16 usa además el DMA alto 5), con el modelo a elegir en el menú **Sonido**:
+  - **2.0** (DSP 2.01): 8 bits mono, DAC directo, DMA de un bloque y autoinicializado, alta velocidad.
+  - **Pro 2** (DSP 3.02): además estéreo de 8 bits y mezclador CT1345.
+  - **16** (DSP 4.05, por defecto): 8 y 16 bits, mono o estéreo, DMA de 16 bits y mezclador CT1745.
+
+  Remuestreo con interpolación lineal y paso bajo como el filtro de salida de la tarjeta. El ADPCM se reproduce como
+  silencio con la duración correcta. `SET BLASTER` (con la 16, `A220 I7 D1 H5 P330 T6`) se añade a AUTOEXEC.BAT en
+  el overlay; se desactiva en Configuración.
+- **MPU-401** (330h, modo UART): la música General MIDI sale por un dispositivo MIDI de Windows (por defecto el
+  asignador, normalmente Microsoft GS Wavetable Synth), que se elige en **Sonido → MIDI**.
+- **Gravis Ultrasound:** GF1 con 32 voces, 1 MB de DRAM, rampas de volumen, bucles, IRQ, DMA y temporizadores.
+  Desactivada por defecto; se activa en **Sonido → Gravis Ultrasound** (puerto 240h, IRQ 5, DMA 3 por defecto, sin
+  chocar con la Sound Blaster). Añade `SET ULTRASND=240,3,3,5,5` a AUTOEXEC.BAT en el overlay.
+- **Bus ISA:** cada acceso a un puerto adelanta el reloj emulado ~1 µs, como en un PC real; los programas cuentan con
+  ello en sus bucles de espera (por ejemplo, Prince of Persia al detectar la AdLib).
+- Menú **Sonido** (o el botón de la barra): silencio y volumen.
+
+## Ratón
+
+MS-DOS 6.22 no trae MOUSE.COM, así que el BIOS incluye un controlador INT 33h (funciones 00h-2Ah habituales,
+rutina de eventos por IRQ12). DOS apunta INT 33h a un IRET al arrancar; el BIOS lo recupera en cada tic, salvo que
+el usuario haya cargado su propio controlador. El cursor de DOS se dibuja encima de la imagen (sin tocar la memoria
+de vídeo) y el de Windows se oculta sobre la pantalla mientras DOS lo usa.
+
+Para probarlo: abre `EDIT` o `QBASIC`, mueve el ratón sobre la pantalla (aparece el bloque del cursor de DOS) y
+haz clic en los menús o arrastra para seleccionar texto.
+
+También hay un ratón PS/2 en el puerto auxiliar del 8042 (IRQ12) con la interfaz del BIOS INT 15h C2h: es el que
+usa Windows 3.x con el controlador "Microsoft o IBM PS/2". Como los paquetes PS/2 son relativos, el puntero del
+programa se realinea con el del anfitrión llevándolo contra los bordes de la pantalla. Si Windows se instaló sin
+ratón, cámbialo desde DOS con `C:\WINDOWS\SETUP` (`INSTALAR` en la versión española).
+
+## 4DOS (completado con Tab)
+
+Con **Configuración → Usar 4DOS** (activado por defecto) el emulador copia 4DOS 8.00 en `C:\4DOS` y añade
+`SHELL=C:\4DOS\4DOS.COM C:\4DOS /E:1024 /P` a CONFIG.SYS, todo en el overlay. Una línea SHELL= que ya hubiera se
+comenta con `REM [4DOS]` y se restaura al desactivarlo. Tab completa nombres de fichero
+y directorio, F7 muestra la lista, ↑/↓ recorren el historial y F1 abre la ayuda.
+
+4DOS es software libre de JP Software (licencia en `src/Emu.App/4dos/LICENSE.TXT`), distribuido sin modificar;
+procede del archivo de FreeDOS en ibiblio (`4dos800.zip`).
+
+## Cómo funciona el BIOS
+
+El BIOS está escrito en C#. La ROM en `F000h` contiene stubs mínimos en las direcciones canónicas del PC/AT;
+cada stub ejecuta la trampa `FE 38 nn nn` (un opcode indefinido) y el método C# correspondiente hace el trabajo.
+INT 16h espera tecla con `HLT`, así que la CPU duerme cuando DOS está ocioso.
+
+- **Fuentes:** se extraen de `C:\DOS\EGA.CPI` de la propia imagen (página 437; caché en `%APPDATA%\MsDosMemories\fonts`).
+  Si no se encuentran, se usa `vgaoem.fon` de Windows. DISPLAY.SYS/MODE CON CODEPAGE cargan la 850 vía INT 10h AX=11xxh.
+- **Teclado:** se envían los scancodes físicos; la distribución la aplica `KEYB SP` dentro de DOS, como en un PC real.
+- **Discos:** en modo `Overlay` los cambios van a `%APPDATA%\MsDosMemories\overlays` y la imagen original no se modifica.
+- **Vídeo bajo un monitor V86:** si INT 10h llega desde V86 (EMM386, Windows 386), al acabar la ROM vuelve a
+  escribir con `OUT` los registros de la VGA que han cambiado (todos tras un cambio de modo). En el hardware no
+  cambia nada, pero el controlador de vídeo de Windows 3.x (*vddvga), que lleva la cuenta del estado de cada máquina
+  virtual atrapando los puertos, se entera del modo nuevo. Sin esto Windows se paraba con «Error en la
+  inicialización del video».
+
+## Instalar MS-DOS en un disco nuevo
+
+**Archivo → Instalar MS-DOS en un disco nuevo...** crea un disco vacío (20-500 MB, 16 cabezas × 63 sectores) en
+`%APPDATA%\MsDosMemories\discos` y un perfil que arranca desde el disco 1. El programa de instalación hace FDISK,
+FORMAT y la copia; cuando pida otro disquete, cámbialo en **Disquete A:**. Cuando C: ya arranca, el perfil deja de
+insertar el disco 1 por sí solo. Con 6.22 la instalación completa tarda ~30 s.
+
+### Otras versiones e idiomas (WinWorld)
+
+**Archivo → Descargar MS-DOS de WinWorld** abre <https://winworldpc.com/product/ms-dos> en el navegador: allí están
+casi todas las versiones (1.x-6.22, 7.1) y muchos idiomas. Descarga la variante de disquetes de 3,5" (1,44 MB),
+que llega como `.7z`. El emulador no la descarga por sí mismo: WinWorld pasa por una página de servidores, limita
+las descargas diarias y MS-DOS sigue teniendo derechos de autor.
+
+**Archivo → Importar disquetes de MS-DOS...** acepta ese `.7z` (o un `.zip`, `.rar`, una carpeta o las imágenes
+sueltas). Se queda con los ficheros que miden lo que un disquete (160 KB-2,88 MB, también dentro de archivos
+anidados), los copia a `%APPDATA%\MsDosMemories\disquetes\<versión>` en orden (Disk1, Disk2… Disk10) y crea un
+perfil con la versión y el idioma sacados del nombre (`Microsoft MS-DOS 6.22 [Spanish] (3.5).7z` →
+«MS-DOS 6.22 (español)»). Después ofrece crear el disco duro y arrancar la instalación como arriba.
+
+## Windows 3.x
+
+**Archivo → Descargar Windows 3.11 de WinWorld** abre <https://winworldpc.com/product/windows-3/311> en el navegador
+(la descarga la haces tú). **Archivo → Instalar Windows 3.x desde disquetes (.7z de WinWorld)...** lee lo descargado
+(imágenes de disquete o los ficheros ya sacados de los discos, que es como viene Windows 3.11 en español), copia
+todo a `C:\WININST` del perfil activo (sobre los cambios del disco: la imagen original no se toca; así el instalador
+no pide cambiar de disquete), añade `HIMEM.SYS` a CONFIG.SYS si falta y reinicia la máquina. Después se ejecuta en
+el prompt la orden que indica: `C:\WININST\INSTALAR` en la versión española, `C:\WININST\SETUP` en otras. Con el
+.7z español de WinWorld el instalador pasa la parte de DOS y entra en la gráfica. Windows for Workgroups 3.11 llega
+al Administrador de programas en modo 386 mejorado (CPU 386 o 486). Windows no se incluye con el emulador.
+
+Las instalaciones hechas en `C:\WINDOWS` guardan esa ruta en SYSTEM.INI y PROGMAN.INI, por eso no arrancan desde
+una unidad del anfitrión sin cambiarlas. Para probar con una ya hecha: `Emu.Boot … --install-windows CARPETA`.
+
+## Unidades del anfitrión
+
+Menú **Unidades → Montar una carpeta o un zip...** (o la lista `mounts` de `config.json`). Un `.zip`, `.7z` o `.rar`
+se extrae una vez a una caché y se monta esa carpeta: lo que escriba el programa se conserva entre sesiones y el
+archivo original no cambia. Al arrancar DOS, el emulador localiza
+sus estructuras internas en memoria (List of Lists por la cabecera del dispositivo NUL, CDS y SDA), marca las letras como
+unidades de red y engancha INT 2Fh cuando COMMAND.COM ya está en marcha (con `DOS=HIGH` el núcleo reescribe los
+vectores al pasar a la HMA). No hace falta ningún TSR ni driver dentro de DOS.
+
+- `LASTDRIVE=Z` se añade solo a CONFIG.SYS en el overlay (la imagen original no cambia).
+- Los nombres largos se ven en 8.3 (`Mi documento.txt` → `MIDOCU~1.TXT`), siempre igual para el mismo directorio.
+- COPY conserva la fecha original; las unidades de solo lectura rechazan cualquier escritura.
+- Las unidades están disponibles a partir del primer prompt (no dentro de AUTOEXEC.BAT).
+
+## Uso
+
+```powershell
+dotnet build
+dotnet test
+dotnet run -c Release --project src/Emu.App
+```
+
+La configuración vive en `%APPDATA%\MsDosMemories\config.json`. La primera vez se crea a partir de `src/Emu.App/config.default.json`.
+
+### Herramientas
+
+```powershell
+# Suites de la CPU (datos en testdata/, fuera de git: ~730 MB y ~600 MB)
+powershell -File tools/download-8088-tests.ps1
+powershell -File tools/download-80386-tests.ps1
+dotnet run -c Release --project tools/Emu.CpuTest                 # 8088: --only 00,F6.7  --limit 500  --all  --show 5
+dotnet run -c Release --project tools/Emu.CpuTest -- --suite 386   # 386:  --only 6601,0FA4
+
+# Arranque sin interfaz: imagen, segundos emulados, CPU, texto a teclear (scancodes de EE. UU.)
+# --config sustituye CONFIG.SYS solo en memoria (la imagen no se modifica)
+dotnet run -c Release --project tools/Emu.Boot -- F:\ruta\hd622.img 15 --cpu 386 --type "mem`n"
+dotnet run -c Release --project tools/Emu.Boot -- F:\ruta\hd622.img 20 --cpu 386 --config "DEVICE=C:\DOS\HIMEM.SYS\nDEVICE=C:\DOS\EMM386.EXE RAM\nDOS=HIGH,UMB\n"
+```
+
+Trazas por la salida de error (variables de entorno a `1`): `EMU_TRACE_REDIRECTOR`, `EMU_TRACE_KBC` (8042),
+`EMU_TRACE_MOUSE` (llamadas a INT 33h), `EMU_TRACE_SPEAKER` (puertos del PIT/61h e INT 15h) y `EMU_TRACE_GP`
+(los primeros #GP y uno de cada 50.000, con su dirección y sus bytes).
+
+En los guiones de Emu.Boot (`--script`), `bench N` mide MIPS y `where N` toma N muestras de dónde está la CPU
+(CS:EIP y modo): sirven para ver si el tiempo se va en el programa o en el monitor de EMM386.
+
+Para depurar en modo protegido: con `EMU_TRACE_RING=N` la CPU guarda las últimas N instrucciones (dirección y
+registros); el guion las vuelca con `ring`, y `watch DIR [S]` las vuelca cuando cambia la palabra en esa dirección
+física (con `EMU_WATCH_FROM=s` avanza instrucción a instrucción desde ese segundo). `lin DIR N` muestra N bytes
+(hex) de memoria lineal a través de la paginación activa, p. ej. el código de un VxD de Windows. `--copy-dir
+CARPETA=\DESTINO` copia una carpeta del anfitrión a la imagen (en memoria) antes de arrancar.
+
+### Rendimiento con EMM386
+
+Bajo EMM386 el programa corre en V86 y cada INT n provoca un #GP que EMM386 refleja desde modo protegido (deja
+vacías las puertas de la IDT de esos vectores). Ese #GP se entrega sin excepción de .NET: lanzarla costaba más que
+todo lo demás junto. En la línea de órdenes en espera (INT 16h/28h sin parar) son 26 MIPS frente a 34 sin
+EMM386; el cálculo puro no pierde nada (46 frente a 47).
+
+### Desviaciones conocidas de la CPU (386)
+
+Comportamientos indefinidos del 386 real que se reproducen según lo observado en la suite: SHLD/SHRD de 16 bits con
+contador > 16, SHL/SHR con contador mayor que el ancho, AAM 0, PUSHA/POPA con SP pequeño, POPAD con pila de 16 bits.
+No se reproducen (19 casos): lecturas de puertos internos del 386EX (`IN 1Fh/21h`), un IDIV que en el chip devuelve
+80h en vez de fallar, y una cadena REP que sobrescribe la instrucción siguiente ya cargada en la cola de prefetch.
+Tampoco hay conmutación de tareas por hardware (TSS/puertas de tarea): ningún programa de DOS habitual la usa.
+
+Los tests de arranque usan las imágenes de `F:\programas\emuladores\dosbox\dos` (o `EMU_DOS_IMAGES`); si no están, se omiten.

@@ -1,0 +1,243 @@
+<Window x:Class="Emu.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="MS-DOS Memories" Width="1060" Height="860" MinWidth="640" MinHeight="520"
+       
+        WindowStartupLocation="CenterScreen">
+
+    <Window.Resources>
+        <Style x:Key="ToolButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Padding" Value="9,5" />
+            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style x:Key="ToolGlyph" TargetType="TextBlock" BasedOn="{StaticResource Glyph}">
+            <Setter Property="Margin" Value="0,0,6,0" />
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <Menu x:Name="MainMenu" DockPanel.Dock="Top">
+            <MenuItem Header="_Archivo" x:Name="FileMenu">
+                <MenuItem Header="_Configuración..." Click="Settings_Click">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE713;" Foreground="{StaticResource IconGray}" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="_Instalar MS-DOS en un disco nuevo..." Click="InstallDos_Click">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE896;" Foreground="{StaticResource IconGreen}" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Importar _disquetes de MS-DOS (.7z, .zip, .img)..." Click="ImportFloppies_Click">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE8B5;" Foreground="{StaticResource IconYellow}" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Instalar _Windows 3.x desde disquetes (.7z de WinWorld)..." Click="InstallWindows_Click">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE8A1;" Foreground="{StaticResource IconBlue}" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Descargar Windows 3.11 de WinWorld (navegador)..." Click="OpenWinWorldWindows_Click" />
+                <MenuItem Header="Descargar MS-DOS de _WinWorld (navegador)..." Click="OpenWinWorld_Click">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE774;" Foreground="{StaticResource IconCyan}" /></MenuItem.Icon>
+                </MenuItem>
+                <Separator />
+                <MenuItem Header="_Recargar la configuración y reiniciar" Click="ReloadConfig_Click">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE72C;" Foreground="{StaticResource IconCyan}" /></MenuItem.Icon>
+                </MenuItem>
+                <Separator />
+                <MenuItem Header="_Salir" Click="Exit_Click" InputGestureText="Alt+F4">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE7E8;" Foreground="{StaticResource IconRed}" /></MenuItem.Icon>
+                </MenuItem>
+            </MenuItem>
+
+            <MenuItem Header="_Edición" x:Name="EditMenu" SubmenuOpened="EditMenu_Opened">
+                <MenuItem Header="_Copiar la pantalla" x:Name="CopyItem" Click="Copy_Click" InputGestureText="Ctrl+Mayús+C">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE8C8;" Foreground="{StaticResource IconCyan}" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="_Pegar (se teclea en DOS)" x:Name="PasteItem" Click="Paste_Click" InputGestureText="Ctrl+Mayús+V">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE77F;" Foreground="{StaticResource IconGreen}" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="_Detener el pegado" x:Name="StopPasteItem" Click="StopPaste_Click">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE71A;" Foreground="{StaticResource IconRed}" /></MenuItem.Icon>
+                </MenuItem>
+                <Separator />
+                <MenuItem Header="Para copiar una parte: Ctrl+Mayús y arrastrar con el ratón sobre el texto" IsEnabled="False" />
+            </MenuItem>
+
+            <MenuItem Header="_Versión" x:Name="VersionMenu" />
+
+            <MenuItem Header="_Máquina">
+                <MenuItem Header="_Encender" x:Name="PowerOnItem" Click="PowerOn_Click">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE768;" Foreground="{StaticResource IconGreen}" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="_Apagar" x:Name="PowerOffItem" Click="PowerOff_Click">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE71A;" Foreground="{StaticResource IconRed}" /></MenuItem.Icon>
+                </MenuItem>
+                <Separator />
+                <MenuItem Header="Ctrl+Alt+_Supr (reinicio en caliente)" Click="CtrlAltDel_Click">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE72C;" Foreground="{StaticResource IconYellow}" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Reinicio en _frío" Click="ColdReset_Click">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE777;" Foreground="{StaticResource IconYellow}" /></MenuItem.Icon>
+                </MenuItem>
+                <!-- Sin IsCheckable: con el tema Fluent la columna de la marca desplaza el icono y el texto a la derecha -->
+                <MenuItem Header="_Pausa" x:Name="PauseItem" Click="PauseToggle_Click">
+                    <MenuItem.Icon><TextBlock x:Name="PauseItemGlyph" Style="{StaticResource Glyph}" Text="&#xE769;" Foreground="{StaticResource IconCyan}" /></MenuItem.Icon>
+                </MenuItem>
+                <Separator />
+                <MenuItem Header="_Instantáneas" x:Name="SnapshotsMenu" SubmenuOpened="SnapshotsMenu_Opened">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE722;" Foreground="{StaticResource IconGreen}" /></MenuItem.Icon>
+                    <MenuItem Header="(instantáneas)" IsEnabled="False" />
+                </MenuItem>
+            </MenuItem>
+
+            <MenuItem Header="_Pantalla" x:Name="DisplayMenu" SubmenuOpened="DisplayMenu_Opened">
+                <!-- Se rellena al abrirse -->
+                <MenuItem Header="(pantalla)" IsEnabled="False" />
+            </MenuItem>
+
+            <MenuItem Header="_Sonido" x:Name="SoundMenu" SubmenuOpened="SoundMenu_Opened">
+                <!-- Se rellena al abrirse -->
+                <MenuItem Header="(sonido)" IsEnabled="False" />
+            </MenuItem>
+
+            <MenuItem Header="_Disquete A:" x:Name="FloppyMenu" SubmenuOpened="FloppyMenu_Opened">
+                <!-- Se rellena al abrirse -->
+                <MenuItem Header="(vacío)" IsEnabled="False" />
+            </MenuItem>
+
+            <MenuItem Header="_Unidades" x:Name="DrivesMenu" SubmenuOpened="DrivesMenu_Opened">
+                <!-- Se rellena al abrirse -->
+                <MenuItem Header="(ninguna)" IsEnabled="False" />
+            </MenuItem>
+
+            <MenuItem Header="A_yuda" x:Name="HelpMenu">
+                <MenuItem Header="_Teclado y atajos" Click="HelpKeyboard_Click">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE765;" Foreground="{StaticResource IconCyan}" /></MenuItem.Icon>
+                </MenuItem>
+                <Separator />
+                <MenuItem Header="_Acerca de" Click="About_Click">
+                    <MenuItem.Icon><Image Source="{StaticResource AppIcon}" Width="16" Height="16" /></MenuItem.Icon>
+                </MenuItem>
+            </MenuItem>
+        </Menu>
+
+        <ToolBarTray x:Name="MainToolBar" DockPanel.Dock="Top">
+            <ToolBar>
+                <Button x:Name="PowerButton" Style="{StaticResource ToolButton}" Click="PowerToggle_Click" ToolTip="Encender o apagar la máquina">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="PowerGlyph" Style="{StaticResource ToolGlyph}" Text="&#xE7E8;" Foreground="{StaticResource IconRed}" />
+                        <TextBlock x:Name="PowerText" Text="Apagar" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource ToolButton}" Click="CtrlAltDel_Click" ToolTip="Ctrl+Alt+Supr: reinicio en caliente">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ToolGlyph}" Text="&#xE72C;" Foreground="{StaticResource IconYellow}" />
+                        <TextBlock Text="Ctrl+Alt+Supr" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource ToolButton}" Click="ColdReset_Click" ToolTip="Reinicio en frío (borra la memoria)">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ToolGlyph}" Text="&#xE777;" Foreground="{StaticResource IconYellow}" />
+                        <TextBlock Text="Reiniciar" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource ToolButton}" Click="PauseToggle_Click" ToolTip="Pausar o reanudar la emulación">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="PauseGlyph" Style="{StaticResource ToolGlyph}" Text="&#xE769;" Foreground="{StaticResource IconCyan}" />
+                        <TextBlock x:Name="PauseText" Text="Pausa" />
+                    </StackPanel>
+                </Button>
+                <Separator />
+                <Button Style="{StaticResource ToolButton}" Click="OpenFloppy_Click" ToolTip="Insertar en A: una imagen de la versión o una reciente">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ToolGlyph}" Text="&#xE74E;" Foreground="{StaticResource IconYellow}" />
+                        <TextBlock Text="Disquete" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource ToolButton}" Click="EjectFloppy_Click" ToolTip="Expulsar el disquete de A:">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ToolGlyph}" Text="&#xE711;" Foreground="{StaticResource IconRed}" />
+                        <TextBlock Text="Expulsar" />
+                    </StackPanel>
+                </Button>
+                <Separator />
+                <Button Style="{StaticResource ToolButton}" Click="MuteToggle_Click" ToolTip="Activar o silenciar el sonido">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="MuteGlyph" Style="{StaticResource ToolGlyph}" Text="&#xE767;" Foreground="{StaticResource IconCyan}" />
+                        <TextBlock x:Name="MuteText" Text="Sonido" />
+                    </StackPanel>
+                </Button>
+                <Separator />
+                <Button Style="{StaticResource ToolButton}" Click="FullScreen_Click" ToolTip="Pantalla completa (F11)">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ToolGlyph}" Text="&#xE740;" Foreground="{StaticResource IconGreen}" />
+                        <TextBlock Text="Pantalla completa" />
+                    </StackPanel>
+                </Button>
+            </ToolBar>
+        </ToolBarTray>
+
+        <StatusBar x:Name="MainStatusBar" DockPanel.Dock="Bottom">
+            <StatusBarItem>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE7F4;" FontSize="12" Margin="2,0,8,0" Foreground="{StaticResource IconMagenta}" />
+                    <TextBlock x:Name="ProfileStatus" />
+                </StackPanel>
+            </StatusBarItem>
+            <StatusBarItem>
+                <StackPanel Orientation="Horizontal" Margin="12,0,0,0">
+                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE74E;" FontSize="12" Margin="0,0,6,0" Foreground="{StaticResource IconYellow}" />
+                    <TextBlock x:Name="FloppyStatus" />
+                </StackPanel>
+            </StatusBarItem>
+            <StatusBarItem>
+                <StackPanel Orientation="Horizontal" Margin="12,0,0,0">
+                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE8B7;" FontSize="12" Margin="0,0,6,0" Foreground="{StaticResource IconYellow}" />
+                    <TextBlock x:Name="DrivesStatus" />
+                </StackPanel>
+            </StatusBarItem>
+            <StatusBarItem HorizontalAlignment="Right">
+                <StackPanel Orientation="Horizontal">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,20,0">
+                        <TextBlock x:Name="ValidationGlyph" Style="{StaticResource Glyph}" Text="&#xE73E;" FontSize="12" Margin="0,0,6,0"
+                                   Foreground="{StaticResource IconGreen}" />
+                        <TextBlock x:Name="ValidationStatus" Foreground="{StaticResource MutedText}" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE916;" FontSize="12" Margin="0,0,6,0" Foreground="{StaticResource IconCyan}" />
+                    <TextBlock x:Name="SpeedStatus" MinWidth="70" Foreground="{StaticResource IconCyan}" />
+                </StackPanel>
+            </StatusBarItem>
+        </StatusBar>
+
+        <!-- Pantalla 4:3; el mapa de bits se escala sin suavizado -->
+        <Border x:Name="ScreenPanel" Background="#141418" PreviewMouseMove="ScreenPanel_PreviewMouseMove">
+            <Grid>
+                <Viewbox x:Name="ScreenViewbox" Stretch="Uniform" Margin="12">
+                    <Border x:Name="ScreenFrame" BorderThickness="2" BorderBrush="#33333A" CornerRadius="4" Background="Black">
+                        <Grid x:Name="ScreenGrid" Width="640" Height="480" Background="Transparent"
+                              MouseMove="Screen_MouseMove" MouseDown="Screen_MouseDown" MouseUp="Screen_MouseUp">
+                            <Image x:Name="ScreenImage" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                            <Canvas IsHitTestVisible="False">
+                                <Rectangle x:Name="SelectionBox" Visibility="Collapsed" Fill="#553D8EF0" Stroke="#CC3D8EF0" StrokeThickness="1" />
+                            </Canvas>
+                            <TextBlock x:Name="ScreenMessage" Foreground="#AAAAAA" FontFamily="Consolas" FontSize="14"
+                                       TextWrapping="Wrap" Margin="24" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                       TextAlignment="Center" />
+                        </Grid>
+                    </Border>
+                </Viewbox>
+
+                <!-- Aviso de unos segundos al entrar en pantalla completa; vuelve al llevar el ratón al borde de arriba -->
+                <Border x:Name="FullScreenHint" Visibility="Collapsed"
+                        HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,24,0,0"
+                        Background="#E0202024" CornerRadius="8" Padding="18,8"
+                        MouseEnter="FullScreenHint_MouseEnter" MouseLeave="FullScreenHint_MouseLeave">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE73F;" Margin="0,0,10,0" VerticalAlignment="Center" Foreground="{StaticResource IconGreen}" />
+                        <TextBlock Foreground="White" FontSize="14" VerticalAlignment="Center"
+                                   Text="Pantalla completa · F11 o Alt+Intro para salir" />
+                        <Button Content="Salir" Margin="16,0,0,0" Padding="14,3" Click="FullScreen_Click" Focusable="False" Cursor="Hand" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </DockPanel>
+</Window>

@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Emu.App/Emu.App.csproj" />
+    <Project Path="src/Emu.Config/Emu.Config.csproj" />
+    <Project Path="src/Emu.Core/Emu.Core.csproj" />
+    <Project Path="src/Emu.Hardware/Emu.Hardware.csproj" />
+    <Project Path="src/Emu.HostFs/Emu.HostFs.csproj" />
+    <Project Path="src/Emu.Machine/Emu.Machine.csproj" />
+    <Project Path="src/Emu.Storage/Emu.Storage.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Emu.Tests/Emu.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Emu.Boot/Emu.Boot.csproj" />
+    <Project Path="tools/Emu.CpuTest/Emu.CpuTest.csproj" />
+  </Folder>
+</Solution>

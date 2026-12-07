@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Emu.Machine</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Emu.Core\Emu.Core.csproj" />
+    <ProjectReference Include="..\Emu.Hardware\Emu.Hardware.csproj" />
+    <ProjectReference Include="..\Emu.Storage\Emu.Storage.csproj" />
+    <ProjectReference Include="..\Emu.HostFs\Emu.HostFs.csproj" />
+  </ItemGroup>
+</Project>

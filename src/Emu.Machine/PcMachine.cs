@@ -1,0 +1,313 @@
+using Emu.Core.Bus;
+using Emu.Core.Timing;
+using Emu.Core.X86;
+using Emu.Hardware;
+using Emu.Hardware.Audio;
+using Emu.HostFs;
+using Emu.Machine.Input;
+using Emu.Machine.Bios;
+using Emu.Machine.Dos;
+using Emu.Machine.Video;
+using Emu.Storage;
+
+namespace Emu.Machine;
+
+public sealed class MachineOptions
+{
+    public CpuModel Cpu { get; init; } = CpuModel.I8086;
+
+    /// <summary>Instrucciones por milisegundo emulado.</summary>
+    public double CyclesPerMs { get; init; } = 20_000;
+
+    /// <summary>Memoria total en MB (8086/186: siempre 1 MB; 286: hasta 16 MB).</summary>
+    public int MemoryMB { get; init; } = 16;
+
+    public IBlockDevice? HardDisk { get; init; }
+
+    /// <summary>Disquete insertado en A: al encender. Si es arrancable, la máquina arranca desde él (como un PC real).</summary>
+    public IBlockDevice? FloppyA { get; init; }
+
+    public FontSet Fonts { get; init; } = FontSet.Blank();
+
+    /// <summary>Carpetas del anfitrión que DOS verá como unidades de red (P:, R:...).</summary>
+    public IReadOnlyList<HostDrive> HostDrives { get; init; } = [];
+
+    /// <summary>Sound Blaster (modelo <see cref="BlasterModel"/>) en <see cref="BlasterPort"/>. El altavoz está siempre.</summary>
+    public bool SoundBlaster { get; init; } = true;
+    public int BlasterPort { get; init; } = Hardware.Audio.SoundBlaster.DefaultBase;
+    /// <summary>IRQ de la Sound Blaster; la 2 se entrega como IRQ 9, como en un AT.</summary>
+    public int BlasterIrq { get; init; } = Hardware.Audio.SoundBlaster.DefaultIrq;
+    public int BlasterDma { get; init; } = Hardware.Audio.SoundBlaster.DefaultDma;
+    public Emu.Core.SoundBlasterModel BlasterModel { get; init; } = Emu.Core.SoundBlasterModel.Sb2;
+    /// <summary>DMA de 16 bits (5-7) de la Sound Blaster 16.</summary>
+    public int BlasterHighDma { get; init; } = Hardware.Audio.SoundBlaster.DefaultHighDma;
+
+    /// <summary>Chip FM OPL2 (AdLib) en 388h.</summary>
+    public bool Adlib { get; init; } = true;
+
+    /// <summary>MPU-401 en 330h (modo UART).</summary>
+    public bool Mpu401 { get; init; } = true;
+
+    /// <summary>Gravis Ultrasound en <see cref="GusPort"/> (puede convivir con la Sound Blaster si no comparten recursos).</summary>
+    public bool Gus { get; init; }
+    public int GusPort { get; init; } = GravisUltrasound.DefaultBase;
+    public int GusIrq { get; init; } = GravisUltrasound.DefaultIrq;
+    public int GusDma { get; init; } = GravisUltrasound.DefaultDma;
+
+    /// <summary>Tarjeta de vídeo que declara la BIOS.</summary>
+    public Emu.Core.VideoAdapter Video { get; init; } = Emu.Core.VideoAdapter.Svga;
+}
+
+/// <summary>Unidad de disco vista por el BIOS (INT 13h).</summary>
+public sealed class DiskDrive(byte number)
+{
+    public byte Number { get; } = number;
+    public bool IsFloppy => Number < 0x80;
+    public IBlockDevice? Media { get; private set; }
+    public DiskGeometry Geometry { get; private set; }
+
+    /// <summary>Línea de "disco cambiado" de las disqueteras.</summary>
+    public bool Changed { get; set; }
+
+    public void Insert(IBlockDevice? media)
+    {
+        Media?.Dispose();
+        Media = media;
+        Changed = true;
+        Geometry = media is null
+            ? default
+            : IsFloppy
+                ? DiskGeometry.ForFloppy(media.SectorCount * IBlockDevice.SectorSize) ?? new DiskGeometry(80, 2, 18)
+                : DiskGeometry.ForHardDisk(media);
+    }
+}
+
+/// <summary>
+/// PC compatible: CPU, memoria, PIC, PIT, teclado, CMOS, VGA (texto) y BIOS emulado.
+/// Todos los métodos se llaman desde el hilo de emulación (ver <see cref="MachineRunner"/>).
+/// </summary>
+public sealed class PcMachine : IDisposable
+{
+    public const int ConventionalMemoryKb = 640;
+
+    /// <summary>Duración de un acceso a un puerto de E/S (bus ISA a ~8 MHz).</summary>
+    public const double IoDelayMs = 0.001;
+
+    public PcMachine(MachineOptions options)
+    {
+        Options = options;
+        Scheduler = new Scheduler(options.CyclesPerMs);
+
+        // 8086/186: bus de 20 bits y 1 MB. 286: 24 bits. 386: 32 bits. A20 desactivada al arrancar (AT).
+        int addressBits = options.Cpu switch { <= CpuModel.I80186 => 20, CpuModel.I80286 => 24, _ => 32 };
+        int memoryMb = options.Cpu <= CpuModel.I80186 ? 1 : Math.Clamp(options.MemoryMB, 1, options.Cpu == CpuModel.I80286 ? 16 : 64);
+        Memory = new MemoryBus(memoryMb * 1024 * 1024, addressBits);
+        if (addressBits > 20) Memory.A20Enabled = false;
+        // C8000-EFFFF: sin ROM ni RAM, como en un PC real (EMM386 usa esa zona para la memoria superior)
+        Memory.Map(0xC8000, 0x28000, OpenBus.Instance);
+        ExtendedMemoryKb = Math.Min(memoryMb * 1024 - 1024, 0xFFFF);
+        Io = new IoBus();
+        // Cada acceso a un puerto cuesta ~1 µs como en el bus ISA (los bucles de espera de los programas cuentan con ello)
+        long ioDelay = Math.Max(1, Scheduler.MsToTicks(IoDelayMs));
+        Io.AccessDelay = () => Scheduler.Now += ioDelay;
+
+        Pic = new DualPic();
+        Pic.RegisterPorts(Io);
+        Pit = new Pit8254(Scheduler, () => Pic.RaiseIrq(0));
+        Pit.RegisterPorts(Io);
+        Keyboard = new Keyboard8042(Scheduler, () => Pic.RaiseIrq(1))
+        {
+            ResetRequested = () => _resetPending = true,
+            A20Changed = on => Memory.A20Enabled = on,
+            AuxIrq = () => Pic.RaiseIrq(12),
+        };
+        Keyboard.RegisterPorts(Io);
+        if (addressBits > 20)
+        {
+            new SystemControlPortA(on => Memory.A20Enabled = on, () => Memory.A20Enabled, () => _resetPending = true)
+                .RegisterPorts(Io);
+        }
+        Cmos = new CmosRtc(ConventionalMemoryKb, ExtendedMemoryKb, floppyTypes: 0x40, hardDiskType: 0x00);
+        Cmos.RegisterPorts(Io);
+        Vga = new VgaDevice(() => Scheduler.NowMs);
+        Vga.RegisterPorts(Io);
+        Memory.Map(0xA0000, 0x10000, Vga); // memoria planar de la VGA (B0000h-BFFFFh sigue siendo RAM: texto y CGA)
+        // En EGA/VGA, B0000h-BFFFFh solo responde donde lo pone el mapa de memoria (GC6); la CGA no tiene ese registro
+        if (options.Video != Emu.Core.VideoAdapter.Cga) Memory.Map(0xB0000, 0x10000, new VgaTextWindow(Vga, Memory.Ram));
+        if (options.Video == Emu.Core.VideoAdapter.S3Trio64 && addressBits == 32)
+        {
+            S3 = new S3Trio64(Vga, Memory);
+            S3.RegisterPorts(Io);
+        }
+
+        // Sonido: el mezclador genera muestras hasta "ahora" antes de cada cambio y cada pocos milisegundos
+        Mixer = new AudioMixer(() => Scheduler.NowMs);
+        Pit.BeforeSpeakerChange = Mixer.Sync;
+        Mixer.Add(Pit);
+        Dma = new Dma8237(Memory);
+        Dma.RegisterPorts(Io);
+        // El chip FM es un OPL3 en la Sound Blaster Pro 2 y la 16, y un OPL2 en la AdLib y la Sound Blaster 2.0
+        bool opl3 = options.SoundBlaster && options.BlasterModel != Emu.Core.SoundBlasterModel.Sb2;
+        Opl = new Opl3(() => Scheduler.NowMs, Mixer.Sync, opl3);
+        if (options.Adlib)
+        {
+            Opl.RegisterPorts(Io);
+            Mixer.Add(Opl);
+        }
+        if (options.SoundBlaster)
+        {
+            // En un AT la línea IRQ 2 del bus llega al PIC como IRQ 9 (la 2 es la cascada del esclavo)
+            int irq = options.BlasterIrq == 2 ? 9 : options.BlasterIrq;
+            SoundBlaster = new SoundBlaster(Scheduler, Dma, options.Adlib ? Opl : null,
+                () => Pic.RaiseIrq(irq), () => Pic.LowerIrq(irq), Mixer.Sync, (ushort)options.BlasterPort, options.BlasterDma,
+                options.BlasterModel, options.BlasterHighDma, options.BlasterIrq);
+            SoundBlaster.RegisterPorts(Io);
+            Mixer.Add(SoundBlaster);
+        }
+        if (options.Gus)
+        {
+            int irq = options.GusIrq == 2 ? 9 : options.GusIrq;
+            Gus = new GravisUltrasound(Scheduler, Dma, () => Pic.RaiseIrq(irq), () => Pic.LowerIrq(irq), Mixer.Sync,
+                (ushort)options.GusPort, options.GusDma);
+            Gus.RegisterPorts(Io);
+            Mixer.Add(Gus);
+        }
+        Mpu401 = new Mpu401();
+        if (options.Mpu401) Mpu401.RegisterPorts(Io);
+        ScheduleAudioSync();
+
+        FloppyA = new DiskDrive(0x00);
+        HardDisk = new DiskDrive(0x80);
+        FloppyA.Insert(options.FloppyA);
+        HardDisk.Insert(options.HardDisk);
+
+        Cpu = new Cpu(options.Cpu, Memory, Io) { InterruptSource = Pic };
+        Redirector = new NetworkRedirector(this, options.HostDrives); // siempre: las unidades se pueden montar en caliente
+        Bios = new PcBios(this, options.Fonts);
+        Cpu.CallbackHandler = Bios.Dispatch;
+        Bios.Install();
+        Bios.StartMousePolling();
+
+        Keyboard.Start();
+        Cpu.Reset();
+    }
+
+    public MachineOptions Options { get; }
+    public Scheduler Scheduler { get; }
+    public MemoryBus Memory { get; }
+    public IoBus Io { get; }
+    public Cpu Cpu { get; }
+    public DualPic Pic { get; }
+    public Pit8254 Pit { get; }
+    public Keyboard8042 Keyboard { get; }
+    public CmosRtc Cmos { get; }
+    public VgaDevice Vga { get; }
+
+    /// <summary>Extensiones S3 Trio64 de la VGA (solo con esa tarjeta y una CPU 386 o superior).</summary>
+    public S3Trio64? S3 { get; }
+    public AudioMixer Mixer { get; }
+    public Dma8237 Dma { get; }
+    public Opl3 Opl { get; }
+    public SoundBlaster? SoundBlaster { get; }
+    public GravisUltrasound? Gus { get; }
+
+    /// <summary>Interfaz MIDI MPU-401 en 330h (modo UART); la música sale por <see cref="Mpu401.Output"/>.</summary>
+    public Mpu401 Mpu401 { get; }
+    public PcBios Bios { get; }
+
+    /// <summary>Ratón del anfitrión (lo alimenta la interfaz; lo lee el controlador INT 33h).</summary>
+    public HostMouse HostMouse { get; } = new();
+
+    /// <summary>Cursor del ratón para el renderizador.</summary>
+    public MouseState Mouse => Bios.Mouse;
+
+    void ScheduleAudioSync() => Scheduler.Schedule(Scheduler.MsToTicks(2), () =>
+    {
+        Mixer.Sync();
+        ScheduleAudioSync();
+    });
+    public DiskDrive FloppyA { get; }
+    public DiskDrive HardDisk { get; }
+
+    /// <summary>Redirector de las unidades del anfitrión (existe aunque no haya ninguna montada todavía).</summary>
+    public NetworkRedirector? Redirector { get; }
+
+    /// <summary>Memoria por encima de 1 MB, en KB (la que informa INT 15h AH=88h).</summary>
+    public int ExtendedMemoryKb { get; }
+
+    bool _resetPending;
+
+    /// <summary>Ejecuta <paramref name="ticks"/> ticks de tiempo emulado (instrucciones, o espera en HLT).</summary>
+    public void Run(long ticks)
+    {
+        var scheduler = Scheduler;
+        var cpu = Cpu;
+        long end = scheduler.Now + ticks;
+
+        while (scheduler.Now < end)
+        {
+            long target = Math.Min(end, scheduler.NextEventTime);
+            cpu.Run(ref scheduler.Now, target);
+            // Si la CPU para antes (HLT sin interrupciones que atender, o apagado) se salta hasta el siguiente evento
+            if (scheduler.Now < target) scheduler.Now = target;
+            scheduler.RunDue();
+
+            if (_resetPending || cpu.ShutdownPending)
+            {
+                // Reinicio por el 8042, el puerto 92h o un triple fallo: el POST mira el código de apagado de la CMOS
+                _resetPending = false;
+                ResetCpuKeepingMemory();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Avanza <paramref name="ticks"/> ticks de tiempo emulado sin ejecutar instrucciones (temporizadores, sonido y DMA
+    /// siguen su curso). Lo usa el ejecutor cuando el anfitrión no da abasto: la CPU emulada pierde velocidad, pero el
+    /// tiempo sigue al reloj real.
+    /// </summary>
+    public void Idle(long ticks)
+    {
+        var scheduler = Scheduler;
+        long end = scheduler.Now + ticks;
+        while (scheduler.Now < end)
+        {
+            scheduler.Now = Math.Min(end, scheduler.NextEventTime);
+            scheduler.RunDue();
+        }
+    }
+
+    /// <summary>Ctrl+Alt+Supr: reinicio en caliente (sin test de memoria).</summary>
+    public void WarmReset()
+    {
+        Memory.Write16(0x472, 0x1234);
+        Cmos.Write(0x0F, 0);
+        ResetCpuKeepingMemory();
+    }
+
+    /// <summary>Reinicio en frío: borra la memoria y vuelve a ejecutar el POST.</summary>
+    public void ColdReset()
+    {
+        Array.Clear(Memory.Ram);
+        Cmos.Write(0x0F, 0);
+        Bios.Install();
+        ResetCpuKeepingMemory();
+    }
+
+    void ResetCpuKeepingMemory()
+    {
+        Cpu.Reset();
+        if (Memory.BusMask > 0xFFFFF) Memory.A20Enabled = false;
+        Keyboard.ResetA20();
+    }
+
+    public void InsertFloppy(IBlockDevice? media) => FloppyA.Insert(media);
+
+    public void Dispose()
+    {
+        Redirector?.Reset();
+        foreach (var cd in Redirector?.CdRomDrives ?? []) cd.SetImage(null); // cierra la ISO
+        FloppyA.Insert(null);
+        HardDisk.Insert(null);
+    }
+}

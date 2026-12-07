@@ -1,0 +1,51 @@
+<Window x:Class="Emu.App.Dialogs.NewDiskDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Disco duro nuevo"
+        SizeToContent="WidthAndHeight" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="24,20,24,20" Width="480">
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xEDA2;" FontSize="20" Margin="0,0,10,0" Foreground="{StaticResource IconYellow}" />
+                <TextBlock x:Name="HeaderText" Text="Crear un disco duro vacío" FontSize="16" FontWeight="SemiBold" />
+            </StackPanel>
+
+            <StackPanel x:Name="SourcePanel" Visibility="Collapsed">
+                <TextBlock Text="INSTALAR DESDE LOS DISQUETES DE" FontSize="11" Foreground="{StaticResource MutedText}" Margin="0,0,0,4" />
+                <ComboBox x:Name="SourceBox" Margin="0,0,0,14" />
+            </StackPanel>
+
+            <TextBlock Text="TAMAÑO" FontSize="11" Foreground="{StaticResource MutedText}" Margin="0,0,0,4" />
+            <ComboBox x:Name="SizeBox" Width="160" HorizontalAlignment="Left" />
+
+            <TextBlock Text="FICHERO DE IMAGEN" FontSize="11" Foreground="{StaticResource MutedText}" Margin="0,14,0,4" />
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Margin="8,0,0,0" Padding="10,4" Click="Browse_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE838;" FontSize="13" Margin="0,0,6,0" Foreground="{StaticResource IconYellow}" />
+                        <TextBlock Text="Examinar..." />
+                    </StackPanel>
+                </Button>
+                <TextBox x:Name="PathBox" VerticalContentAlignment="Center" />
+            </DockPanel>
+
+            <TextBlock x:Name="InfoText" TextWrapping="Wrap" Foreground="{StaticResource MutedText}" Margin="0,14,0,0"
+                       Text="El disco se crea vacío, sin particionar. El programa de instalación de MS-DOS (o FDISK y FORMAT) lo prepararán. Por encima de 504 MB el BIOS traduce la geometría (como los de 1994) y MS-DOS ve el disco entero; cada partición FAT16 llega como mucho a 2 GB, así que en 4 GB FDISK hará una primaria y una extendida." />
+            <TextBlock x:Name="ErrorText" Foreground="{StaticResource IconRed}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" />
+        </StackPanel>
+
+        <Border Grid.Row="1" Background="{StaticResource PanelBackground}" BorderBrush="{StaticResource PanelBorder}"
+                BorderThickness="0,1,0,0" Padding="16,10">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="OkButton" Content="Crear" MinWidth="90" IsDefault="True" Click="Ok_Click" Margin="0,0,8,0" />
+                <Button Content="Cancelar" MinWidth="90" IsCancel="True" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

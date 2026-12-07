@@ -1,0 +1,62 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build",
+      "detail": "Compila toda la solución (Debug)",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/MsDosMemories.slnx", "/property:GenerateFullPaths=true", "/consoleloggerparameters:NoSummary"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "build-app",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/src/Emu.App/Emu.App.csproj", "/property:GenerateFullPaths=true", "/consoleloggerparameters:NoSummary"],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "build-app-release",
+      "detail": "Compila la aplicación optimizada (la emulación va ~5 veces más rápida que en Debug)",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/src/Emu.App/Emu.App.csproj", "-c", "Release", "/property:GenerateFullPaths=true", "/consoleloggerparameters:NoSummary"],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Ejecutar MS-DOS Memories (rápido, sin depurador)",
+      "detail": "Compila en Release y abre la aplicación sin depurador: netcoredbg desactiva las optimizaciones del JIT y la emulación va ~4 veces más lenta",
+      "type": "process",
+      "command": "${workspaceFolder}/src/Emu.App/bin/Release/net10.0-windows/MsDosMemories.exe",
+      "options": { "cwd": "${workspaceFolder}/src/Emu.App/bin/Release/net10.0-windows" },
+      "dependsOn": "build-app-release",
+      "presentation": { "reveal": "silent", "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
+      "label": "build-boot",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/tools/Emu.Boot/Emu.Boot.csproj", "/property:GenerateFullPaths=true", "/consoleloggerparameters:NoSummary"],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "build-cputest",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/tools/Emu.CpuTest/Emu.CpuTest.csproj", "/property:GenerateFullPaths=true", "/consoleloggerparameters:NoSummary"],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "test",
+      "detail": "Ejecuta todos los tests xUnit",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["test", "${workspaceFolder}/MsDosMemories.slnx"],
+      "group": "test",
+      "problemMatcher": "$msCompile"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+<Application x:Class="Emu.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ThemeMode="Dark"
+             StartupUri="MainWindow.xaml">
+    <Application.Resources>
+        <!-- Iconos: glifos de la fuente de iconos de Windows (Segoe Fluent Icons en Windows 11, MDL2 en Windows 10). -->
+        <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+        <Style x:Key="Glyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+
+        <!-- Colores de acento inspirados en la paleta CGA/EGA del PC. -->
+        <SolidColorBrush x:Key="IconGreen" Color="#55E06B" />
+        <SolidColorBrush x:Key="IconRed" Color="#F05A55" />
+        <SolidColorBrush x:Key="IconYellow" Color="#F5D547" />
+        <SolidColorBrush x:Key="IconCyan" Color="#4CD3E8" />
+        <SolidColorBrush x:Key="IconMagenta" Color="#D86BEB" />
+        <SolidColorBrush x:Key="IconBlue" Color="#5B9BFF" />
+        <SolidColorBrush x:Key="IconGray" Color="#B8B8C0" />
+
+        <SolidColorBrush x:Key="PanelBackground" Color="#202024" />
+        <SolidColorBrush x:Key="PanelBorder" Color="#3A3A42" />
+        <SolidColorBrush x:Key="MutedText" Color="#9A9AA5" />
+
+        <BitmapImage x:Key="AppIcon" UriSource="pack://application:,,,/assets/msdos.ico" />
+        <BitmapImage x:Key="AppLogo" UriSource="pack://application:,,,/assets/msdos-256.png" />
+    </Application.Resources>
+</Application>
