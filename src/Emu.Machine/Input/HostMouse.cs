@@ -14,6 +14,13 @@ public sealed class HostMouse
     double _x = 0.5, _y = 0.5, _dx, _dy;
     int _buttons;
 
+    // Segundo consumidor: el ratón serie lleva su propia cuenta de movimiento y de cambios de botones
+    readonly Queue<int> _serialChanges = new();
+    double _sdx, _sdy;
+
+    /// <summary>Hay un ratón serie que también lee el ratón del anfitrión (lo activa la máquina).</summary>
+    public bool SerialEnabled { get; set; }
+
     /// <summary>Hilo de la interfaz: nueva posición dentro de la pantalla (0-1; se recorta).</summary>
     public void MoveTo(double x, double y)
     {
@@ -23,6 +30,11 @@ public sealed class HostMouse
         {
             _dx += x - _x;
             _dy += y - _y;
+            if (SerialEnabled)
+            {
+                _sdx += x - _x;
+                _sdy += y - _y;
+            }
             _x = x;
             _y = y;
         }
@@ -36,7 +48,7 @@ public sealed class HostMouse
             int state = down ? _buttons | button : _buttons & ~button;
             if (state == _buttons) return;
             _buttons = state;
-            _buttonChanges.Enqueue(state);
+            Enqueue(state);
         }
     }
 
@@ -47,7 +59,27 @@ public sealed class HostMouse
         {
             if (_buttons == 0) return;
             _buttons = 0;
-            _buttonChanges.Enqueue(0);
+            Enqueue(0);
+        }
+    }
+
+    void Enqueue(int state)
+    {
+        _buttonChanges.Enqueue(state);
+        if (SerialEnabled && _serialChanges.Count < 64) _serialChanges.Enqueue(state);
+    }
+
+    /// <summary>
+    /// Hilo de emulación, para el ratón serie: movimiento acumulado (fracción de la pantalla) desde la última llamada
+    /// y, como mucho, un cambio de botones (-1 si no hay).
+    /// </summary>
+    public (double Dx, double Dy, int ButtonChange) TakeSerial()
+    {
+        lock (_lock)
+        {
+            var result = (_sdx, _sdy, _serialChanges.Count > 0 ? _serialChanges.Dequeue() : -1);
+            _sdx = _sdy = 0;
+            return result;
         }
     }
 

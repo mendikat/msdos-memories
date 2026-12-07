@@ -20,6 +20,12 @@ public sealed class EmulatorConfig
 
     public SoundConfig Sound { get; set; } = new();
 
+    public InputConfig Input { get; set; } = new();
+
+    public PortsConfig Ports { get; set; } = new();
+
+    public CaptureConfig Capture { get; set; } = new();
+
     public DiskWriteMode WriteMode { get; set; } = DiskWriteMode.Overlay;
 
     /// <summary>Carpetas del host montadas como unidades de DOS.</summary>
@@ -99,6 +105,9 @@ public sealed class DisplayConfig
 
     /// <summary>En pantalla completa la imagen se estira hasta los bordes; false: conserva la proporción 4:3.</summary>
     public bool FullScreenStretch { get; set; } = true;
+
+    /// <summary>Escalado de la imagen: nítido, suavizado o CRT.</summary>
+    public ScreenFilter Filter { get; set; } = ScreenFilter.Sharp;
 
     /// <summary>
     /// Color de fondo de la pantalla de texto ("#RRGGBB") en lugar del negro (color 0 de DOS). Null: el original.

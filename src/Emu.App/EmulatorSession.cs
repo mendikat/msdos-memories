@@ -116,6 +116,8 @@ sealed class EmulatorSession : IDisposable
 
         var cpu = config.Machine.Cpu;
         string? warning = null;
+        if (config.Ports.Com1.Mode == SerialMode.Mouse && config.Ports.Com2.Mode == SerialMode.Mouse)
+            throw new InvalidOperationException("Solo puede haber un ratón serie: cambia COM1 o COM2 en el menú Puertos.");
         if (cpu > CpuModel.I80486)
         {
             warning = $"{cpu} no está disponible: se usa un 80486.";
@@ -228,6 +230,23 @@ sealed class EmulatorSession : IDisposable
                 GusIrq = config.Sound.GusIrq,
                 GusDma = config.Sound.GusDma,
                 Video = config.Display.Adapter,
+                GamePort = config.Input.GamePort,
+                Com1 = Serial(config.Ports.Com1),
+                Com2 = Serial(config.Ports.Com2),
+                Lpt1 = config.Ports.Lpt1 switch
+                {
+                    ParallelMode.Printer => Emu.Hardware.ParallelDevice.Printer,
+                    ParallelMode.Covox => Emu.Hardware.ParallelDevice.Covox,
+                    ParallelMode.DisneySoundSource => Emu.Hardware.ParallelDevice.DisneySoundSource,
+                    _ => null,
+                },
+                PrintFolder = config.Ports.ResolvePrintFolder(),
+                PrintFormat = config.Ports.PrintOutput switch
+                {
+                    PrintOutput.Text => Emu.Machine.Printing.PrintFormat.Text,
+                    PrintOutput.Raw => Emu.Machine.Printing.PrintFormat.Raw,
+                    _ => Emu.Machine.Printing.PrintFormat.Pdf,
+                },
             });
 
             string memory = cpu <= CpuModel.I80186 ? "640 KB" : $"{machine.Memory.RamSize / (1024 * 1024)} MB";
@@ -254,6 +273,15 @@ sealed class EmulatorSession : IDisposable
         }
     }
 
+    static SerialOptions Serial(SerialPortConfig port) => new(port.Mode switch
+    {
+        SerialMode.None => SerialKind.Absent,
+        SerialMode.Mouse => SerialKind.Mouse,
+        SerialMode.Modem => SerialKind.Modem,
+        SerialMode.NullModem => SerialKind.NullModem,
+        _ => SerialKind.Empty,
+    }, port.ListenPort, port.Host, port.Port);
+
     /// <summary>Cambia el disquete de A: (null = expulsar). La apertura se hace aquí; el cambio, en el hilo de emulación.</summary>
     public void InsertFloppy(string? path)
     {
@@ -266,6 +294,9 @@ sealed class EmulatorSession : IDisposable
     /// <summary>Modo con que se abrió el disquete de A: (los de instalación no se modifican).</summary>
     DiskWriteMode _floppyMode;
 
+    /// <summary>Nombre de la instantánea rápida (Ctrl+Alt+F5 / F9) de la versión activa.</summary>
+    public static string QuickSnapshotName(string profile) => $"{profile} - rápida";
+
     /// <summary>Carpeta de las instantáneas.</summary>
     public static string SnapshotDirectory(string dataDir) => Path.Combine(dataDir, "snapshots");
 
@@ -275,11 +306,11 @@ sealed class EmulatorSession : IDisposable
     /// <summary>
     /// Guarda una instantánea en el hilo de emulación (la máquina se detiene mientras tanto) y devuelve su ruta.
     /// </summary>
-    public Task<string> SaveSnapshot(string dataDir)
+    public Task<string> SaveSnapshot(string dataDir, byte[]? thumbnail = null, string? fixedName = null)
     {
         string dir = SnapshotDirectory(dataDir);
         Directory.CreateDirectory(dir);
-        string name = $"{_config.ActiveProfile} {DateTime.Now:yyyy-MM-dd HH.mm.ss}";
+        string name = fixedName ?? $"{_config.ActiveProfile} {DateTime.Now:yyyy-MM-dd HH.mm.ss}";
         string path = Path.Combine(dir, string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)) + MachineSnapshot.Extension);
         var info = new SnapshotInfo
         {
@@ -294,7 +325,7 @@ sealed class EmulatorSession : IDisposable
             string temp = path + ".tmp";
             try
             {
-                using (var file = File.Create(temp)) MachineSnapshot.Save(m, info, file);
+                using (var file = File.Create(temp)) MachineSnapshot.Save(m, info, file, thumbnail);
                 File.Move(temp, path, overwrite: true);
                 done.SetResult(path);
             }

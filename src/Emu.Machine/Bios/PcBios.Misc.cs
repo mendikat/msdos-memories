@@ -56,11 +56,79 @@ public sealed partial class PcBios
 
     void Int12() => Cpu.AX = Bda16(0x13);
 
-    /// <summary>Puertos serie: no hay ninguno (tiempo agotado).</summary>
-    void Int14() => Cpu.AH = 0x80;
+    /// <summary>Puerto serie DX (0 = COM1) de los que existen, en el orden de 40:00; null si no hay.</summary>
+    Emu.Hardware.Serial.Uart16550? SerialPort(int index) =>
+        _m.SerialPorts.OfType<Emu.Hardware.Serial.Uart16550>().ElementAtOrDefault(index);
 
-    /// <summary>Impresora: no hay ninguna.</summary>
-    void Int17() => Cpu.AH = 0x30;
+    /// <summary>INT 14h: puertos serie. AH=00h inicializar, 01h enviar, 02h recibir, 03h estado.</summary>
+    void Int14()
+    {
+        if (SerialPort(Cpu.DX) is not { } uart)
+        {
+            Cpu.AH = 0x80; // tiempo agotado: no existe
+            return;
+        }
+        switch (Cpu.AH)
+        {
+            case 0x00:
+                uart.BiosInit(Cpu.AL);
+                Cpu.AX = uart.BiosStatus;
+                break;
+            case 0x01:
+            {
+                bool sent = uart.BiosSend(Cpu.AL);
+                Cpu.AH = (byte)((uart.BiosStatus >> 8) | (sent ? 0 : 0x80));
+                break;
+            }
+            case 0x02:
+            {
+                bool got = uart.BiosReceive(out byte value);
+                Cpu.AL = value;
+                Cpu.AH = (byte)((uart.BiosStatus >> 8) & 0x1E | (got ? 0 : 0x80));
+                break;
+            }
+            case 0x03:
+                Cpu.AX = uart.BiosStatus;
+                break;
+            default:
+                Cpu.AH = 0x80;
+                break;
+        }
+    }
+
+    /// <summary>INT 17h: impresora. AH=00h imprimir AL, 01h inicializar, 02h estado. AH = estado.</summary>
+    void Int17()
+    {
+        if (Cpu.DX != 0 || _m.Parallel is not { } lpt)
+        {
+            Cpu.AH = 0x30; // sin impresora: no seleccionada y sin papel
+            return;
+        }
+        if (Cpu.AH == 0x00) lpt.BiosPrint(Cpu.AL);
+        Cpu.AH = lpt.BiosStatus;
+    }
+
+    /// <summary>INT 15h AH=84h: joystick. DX=0 botones (bits 4-7 de AL), DX=1 posiciones en AX, BX, CX y DX.</summary>
+    void Joystick()
+    {
+        if (_m.GamePort is not { } port)
+        {
+            Cpu.AH = 0x86;
+            SetCallerFlag(Cpu.CF, true);
+            return;
+        }
+        if (Cpu.DX == 0) Cpu.AL = (byte)(port.In8(Emu.Hardware.GamePort.Port) & 0xF0);
+        else
+        {
+            // Lo que contaría el bucle del BIOS de IBM: proporcional a la duración del pulso (≈ 0-255)
+            ushort Count(int axis, bool connected) => connected ? (ushort)(port.PulseMs(axis) * 225) : (ushort)0;
+            Cpu.AX = Count(0, port.ConnectedA);
+            Cpu.BX = Count(1, port.ConnectedA);
+            Cpu.CX = Count(2, port.ConnectedB);
+            Cpu.DX = Count(3, port.ConnectedB);
+        }
+        SetCallerFlag(Cpu.CF, false);
+    }
 
     static readonly bool TraceInt15 = Environment.GetEnvironmentVariable("EMU_TRACE_SPEAKER") == "1";
 
@@ -110,6 +178,9 @@ public sealed partial class PcBios
                     case 3: Cpu.BX = 0x0003; Cpu.AH = 0; break;
                 }
                 SetCallerFlag(Cpu.CF, false);
+                break;
+            case 0x84: // joystick
+                Joystick();
                 break;
             case 0xC2 when Cpu.Model >= CpuModel.I80286: // ratón PS/2 (PcBios.Mouse.cs)
                 Int15Mouse();

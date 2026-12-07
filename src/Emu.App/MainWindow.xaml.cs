@@ -72,6 +72,8 @@ public partial class MainWindow : Window
         {
             _keyboard.ReleaseAll();
             _session?.Machine.HostMouse.ReleaseAll();
+            _gamepad.ReleaseKeys(_session?.Machine);
+            SetFastForward(false);
             // Los diálogos propios (avisos en pantalla completa) no devuelven el escritorio a su resolución
             if (OwnedWindows.Count == 0) SuspendResolution();
         };
@@ -114,6 +116,12 @@ public partial class MainWindow : Window
             return;
         }
         if (msg.message == WM_SYSKEYUP && (int)msg.wParam == VK_RETURN)
+        {
+            handled = true;
+            return;
+        }
+        // Atajos del emulador con Ctrl+Alt+F1-F10 (capturas, grabación, velocidad, instantáneas rápidas)
+        if (msg.message is WM_KEYDOWN or WM_SYSKEYDOWN or WM_KEYUP or WM_SYSKEYUP && HandleHotkey(msg.message is WM_KEYDOWN or WM_SYSKEYDOWN, (int)msg.wParam, msg.lParam))
         {
             handled = true;
             return;
@@ -163,6 +171,7 @@ public partial class MainWindow : Window
         RefreshVersionMenu();
         _midi.Open(_config.Sound.MidiDevice);
         ApplySound();
+        ApplyFilter();
     }
 
     void ApplySound()
@@ -193,6 +202,7 @@ public partial class MainWindow : Window
                 ScreenMessage.Text = $"La emulación se ha detenido por un error:\n{ex.GetType().Name}: {ex.Message}");
             _audio.Source = _session.Machine.Mixer.Output;
             _session.Machine.Mpu401.Output = _midi;
+            AttachSession();
         }
         catch (Exception ex)
         {
@@ -205,6 +215,7 @@ public partial class MainWindow : Window
 
     void StopSession()
     {
+        DetachSession();
         _audio.Source = null;
         if (_session != null) _session.Machine.Mpu401.Output = null;
         _midi.Reset();
@@ -234,12 +245,8 @@ public partial class MainWindow : Window
         _renderer.Render(_session.Machine, blinkOn, cursorOn);
         _framesShown++;
 
-        if (_bitmap is null || _bitmap.PixelWidth != _renderer.Width || _bitmap.PixelHeight != _renderer.Height)
-        {
-            _bitmap = new WriteableBitmap(_renderer.Width, _renderer.Height, 96, 96, PixelFormats.Bgra32, null);
-            ScreenImage.Source = _bitmap;
-        }
-        _bitmap.WritePixels(new Int32Rect(0, 0, _renderer.Width, _renderer.Height), _renderer.Pixels, _renderer.Width * 4, 0);
+        PresentFrame();
+        AfterFrame();
 
         if (_renderer.Message != null) ScreenMessage.Text = _renderer.Message;
 
@@ -443,6 +450,7 @@ public partial class MainWindow : Window
         var mute = new MenuItem { Header = "_Silenciar", IsCheckable = true, IsChecked = _config.Machine.Muted, Icon = Glyph("", "IconRed") };
         mute.Click += MuteToggle_Click;
         SoundMenu.Items.Add(mute);
+        SoundMenu.Items.Add(RecordAudioItem());
         SoundMenu.Items.Add(new Separator());
         foreach (int level in new[] { 25, 50, 80, 100 })
         {
@@ -781,6 +789,7 @@ public partial class MainWindow : Window
         foreach (var (kind, name) in AdapterNames)
             AddChoice(adapter, name, _config.Display.Adapter == kind, () => ChangeHardware(() => _config.Display.Adapter = kind));
         DisplayMenu.Items.Add(adapter);
+        AddDisplayExtras();
     }
 
     static readonly Dictionary<VideoAdapter, string> AdapterNames = new()
@@ -1621,6 +1630,7 @@ public partial class MainWindow : Window
         var save = new MenuItem { Header = "_Guardar el estado ahora", IsEnabled = _session != null, Icon = Glyph("", "IconGreen") };
         save.Click += async (_, _) => await SaveSnapshot();
         SnapshotsMenu.Items.Add(save);
+        AddQuickSnapshotItems();
         SnapshotsMenu.Items.Add(new Separator());
 
         var files = Directory.Exists(SnapshotDir)
@@ -1633,6 +1643,7 @@ public partial class MainWindow : Window
         {
             var item = new MenuItem { Header = Literal(Path.GetFileNameWithoutExtension(file.Name)), Icon = Glyph("", "IconCyan") };
             item.Click += (_, _) => LoadSnapshot(file.FullName);
+            SetSnapshotPreview(item, file.FullName);
             SnapshotsMenu.Items.Add(item);
         }
         SnapshotsMenu.Items.Add(new Separator());
@@ -1669,7 +1680,7 @@ public partial class MainWindow : Window
         Cursor = System.Windows.Input.Cursors.Wait;
         try
         {
-            string path = await _session.SaveSnapshot(_dataDir);
+            string path = await _session.SaveSnapshot(_dataDir, SnapshotThumbnail());
             ScreenMessage.Text = "";
             ValidationStatus.Text = $"Instantánea guardada: {Path.GetFileNameWithoutExtension(path)}";
         }
@@ -1683,7 +1694,7 @@ public partial class MainWindow : Window
         }
     }
 
-    void LoadSnapshot(string path)
+    void LoadSnapshot(string path, bool confirm = true)
     {
         Emu.Machine.Snapshots.SnapshotInfo info;
         try
@@ -1699,7 +1710,7 @@ public partial class MainWindow : Window
         string disk = info.HardDisk is { Mode: Emu.Storage.DiskWriteMode.Overlay }
             ? "\n\nEl disco C: volverá a como estaba entonces: se perderán los cambios hechos después en C: (el overlay actual se guarda como copia «.antes-de-instantanea»)."
             : "";
-        if (_session != null && MessageDialog.Show(this,
+        if (_session != null && confirm && MessageDialog.Show(this,
                 $"¿Cargar la instantánea del {info.Created:d/M/yyyy HH:mm:ss}?\n{info.Description}\n\nLo que hay ahora en la máquina se perderá.{disk}",
                 "Instantáneas", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
@@ -1753,6 +1764,7 @@ public partial class MainWindow : Window
             _framesShown = 0;
             _renderMs = 0;
             _lastStatusMs = now;
+            frames += SpeedNote();
             SpeedStatus.Text = paused ? "en pausa"
                 : runner.SpeedPercent < 95 ? $"{runner.Mips:F1} MIPS · CPU al {runner.SpeedPercent:F0} % de lo configurado{frames}{DebugBuildNote}{DebuggerNote}"
                 : $"{runner.Mips:F1} MIPS{frames}{DebugBuildNote}{DebuggerNote}";

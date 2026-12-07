@@ -81,6 +81,10 @@
                 <MenuItem Header="_Pausa" x:Name="PauseItem" Click="PauseToggle_Click">
                     <MenuItem.Icon><TextBlock x:Name="PauseItemGlyph" Style="{StaticResource Glyph}" Text="&#xE769;" Foreground="{StaticResource IconCyan}" /></MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Header="_Velocidad" x:Name="SpeedMenu" SubmenuOpened="SpeedMenu_Opened">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xEC4A;" Foreground="{StaticResource IconCyan}" /></MenuItem.Icon>
+                    <MenuItem Header="(velocidad)" IsEnabled="False" />
+                </MenuItem>
                 <Separator />
                 <MenuItem Header="_Instantáneas" x:Name="SnapshotsMenu" SubmenuOpened="SnapshotsMenu_Opened">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE722;" Foreground="{StaticResource IconGreen}" /></MenuItem.Icon>
@@ -106,6 +110,11 @@
             <MenuItem Header="_Unidades" x:Name="DrivesMenu" SubmenuOpened="DrivesMenu_Opened">
                 <!-- Se rellena al abrirse -->
                 <MenuItem Header="(ninguna)" IsEnabled="False" />
+            </MenuItem>
+
+            <MenuItem Header="_Puertos" x:Name="PortsMenu" SubmenuOpened="PortsMenu_Opened">
+                <!-- Se rellena al abrirse -->
+                <MenuItem Header="(puertos)" IsEnabled="False" />
             </MenuItem>
 
             <MenuItem Header="A_yuda" x:Name="HelpMenu">
@@ -145,6 +154,14 @@
                         <TextBlock x:Name="PauseText" Text="Pausa" />
                     </StackPanel>
                 </Button>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,4,0"
+                            ToolTip="Velocidad de la CPU emulada, del 0 al 100 % de la configurada. El reloj y el sonido siguen a su ritmo (Ctrl+Alt+F2/F3 cambian de 10 en 10; Ctrl+Alt+F1 vuelve al 100 %)">
+                    <TextBlock Style="{StaticResource ToolGlyph}" Text="&#xEC4A;" Foreground="{StaticResource IconGreen}" />
+                    <Slider x:Name="SpeedSlider" Width="130" Minimum="0" Maximum="100" Value="100" VerticalAlignment="Center"
+                            SmallChange="1" LargeChange="10" TickFrequency="1" IsSnapToTickEnabled="True"
+                            IsMoveToPointEnabled="True" Focusable="False" ValueChanged="SpeedSlider_ValueChanged" />
+                    <TextBlock x:Name="SpeedText" Text="100 %" MinWidth="38" TextAlignment="Right" VerticalAlignment="Center" Margin="4,0,0,0" />
+                </StackPanel>
                 <Separator />
                 <Button Style="{StaticResource ToolButton}" Click="OpenFloppy_Click" ToolTip="Insertar en A: una imagen de la versión o una reciente">
                     <StackPanel Orientation="Horizontal">
@@ -163,6 +180,19 @@
                     <StackPanel Orientation="Horizontal">
                         <TextBlock x:Name="MuteGlyph" Style="{StaticResource ToolGlyph}" Text="&#xE767;" Foreground="{StaticResource IconCyan}" />
                         <TextBlock x:Name="MuteText" Text="Sonido" />
+                    </StackPanel>
+                </Button>
+                <Separator />
+                <Button Style="{StaticResource ToolButton}" Click="Screenshot_Click" ToolTip="Guardar una captura de la pantalla en PNG (Ctrl+Alt+F6)">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ToolGlyph}" Text="&#xE722;" Foreground="{StaticResource IconMagenta}" />
+                        <TextBlock Text="Captura" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource ToolButton}" Click="RecordVideo_Click" ToolTip="Grabar o dejar de grabar un vídeo con sonido (Ctrl+Alt+F8)">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="RecordGlyph" Style="{StaticResource ToolGlyph}" Text="&#xE7C8;" Foreground="{StaticResource IconRed}" />
+                        <TextBlock x:Name="RecordText" Text="Grabar" />
                     </StackPanel>
                 </Button>
                 <Separator />
@@ -194,6 +224,12 @@
                     <TextBlock x:Name="DrivesStatus" />
                 </StackPanel>
             </StatusBarItem>
+            <StatusBarItem x:Name="RecordStatusItem" Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal" Margin="12,0,0,0">
+                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE7C8;" FontSize="12" Margin="0,0,6,0" Foreground="{StaticResource IconRed}" />
+                    <TextBlock x:Name="RecordStatus" Foreground="{StaticResource IconRed}" />
+                </StackPanel>
+            </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right">
                 <StackPanel Orientation="Horizontal">
                     <StackPanel Orientation="Horizontal" Margin="0,0,20,0">
@@ -215,6 +251,16 @@
                         <Grid x:Name="ScreenGrid" Width="640" Height="480" Background="Transparent"
                               MouseMove="Screen_MouseMove" MouseDown="Screen_MouseDown" MouseUp="Screen_MouseUp">
                             <Image x:Name="ScreenImage" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                            <!-- Filtro CRT: líneas de barrido y viñeta encima de la imagen -->
+                            <Rectangle x:Name="ScanlineOverlay" IsHitTestVisible="False" Visibility="Collapsed" />
+                            <Rectangle x:Name="VignetteOverlay" IsHitTestVisible="False" Visibility="Collapsed">
+                                <Rectangle.Fill>
+                                    <RadialGradientBrush RadiusX="0.75" RadiusY="0.75">
+                                        <GradientStop Color="#00000000" Offset="0.55" />
+                                        <GradientStop Color="#70000000" Offset="1" />
+                                    </RadialGradientBrush>
+                                </Rectangle.Fill>
+                            </Rectangle>
                             <Canvas IsHitTestVisible="False">
                                 <Rectangle x:Name="SelectionBox" Visibility="Collapsed" Fill="#553D8EF0" Stroke="#CC3D8EF0" StrokeThickness="1" />
                             </Canvas>
@@ -224,6 +270,13 @@
                         </Grid>
                     </Border>
                 </Viewbox>
+
+                <!-- Avisos breves de los atajos (captura guardada, velocidad, grabación...) -->
+                <Border x:Name="OsdBox" Visibility="Collapsed" IsHitTestVisible="False"
+                        HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="24,0,0,24"
+                        Background="#E0202024" CornerRadius="6" Padding="12,6">
+                    <TextBlock x:Name="OsdText" Foreground="White" FontSize="13" />
+                </Border>
 
                 <!-- Aviso de unos segundos al entrar en pantalla completa; vuelve al llevar el ratón al borde de arriba -->
                 <Border x:Name="FullScreenHint" Visibility="Collapsed"

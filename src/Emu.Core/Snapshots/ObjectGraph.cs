@@ -89,7 +89,10 @@ public static class ObjectGraph
 
     static readonly Dictionary<Type, FieldInfo[]> FieldCache = [];
 
-    /// <summary>Campos de instancia del tipo y de sus bases, en un orden fijo.</summary>
+    /// <summary>
+    /// Campos de instancia del tipo y de sus bases, en un orden fijo. Los marcados con [NonSerialized] (conexiones con
+    /// el anfitrión: red, ficheros de impresión, grabaciones) no se guardan y al cargar quedan con su valor por defecto.
+    /// </summary>
     static FieldInfo[] FieldsOf(Type type)
     {
         lock (FieldCache)
@@ -98,6 +101,9 @@ public static class ObjectGraph
             var fields = new List<FieldInfo>();
             for (var t = type; t != null && t != typeof(object) && t != typeof(ValueType); t = t.BaseType)
                 fields.AddRange(t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+#pragma warning disable SYSLIB0050 // [NonSerialized] sigue siendo la marca natural, aunque BinaryFormatter ya no exista
+                    .Where(f => (f.Attributes & FieldAttributes.NotSerialized) == 0)
+#pragma warning restore SYSLIB0050
                     .OrderBy(f => f.MetadataToken));
             return FieldCache[type] = [.. fields];
         }

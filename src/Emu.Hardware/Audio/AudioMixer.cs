@@ -17,6 +17,13 @@ public interface IStereoSoundSource
     void RenderStereo(Span<float> left, Span<float> right, double startMs);
 }
 
+/// <summary>Recibe una copia de todo lo que genera el mezclador (grabación de sonido o de vídeo). Hilo de emulación.</summary>
+public interface IAudioTap
+{
+    /// <summary>Muestras estéreo (±1) recién mezcladas, de igual longitud por canal.</summary>
+    void Write(ReadOnlySpan<float> left, ReadOnlySpan<float> right);
+}
+
 /// <summary>
 /// Mezcla las fuentes de sonido de la máquina sincronizadas con el tiempo emulado. Los dispositivos llaman a
 /// <see cref="Sync"/> antes de cambiar su estado, así cada muestra se genera con el estado que tenía en su
@@ -38,6 +45,14 @@ public sealed class AudioMixer
 
     /// <summary>Muestras pendientes de reproducir (las lee el hilo de audio del anfitrión).</summary>
     public AudioRing Output { get; } = new(SampleRate); // 1 s
+
+    /// <summary>Copia de la salida para grabarla (no se guarda en las instantáneas). Cambiarla en el hilo de emulación.</summary>
+    public IAudioTap? Tap
+    {
+        get => _tap;
+        set => _tap = value;
+    }
+    [NonSerialized] IAudioTap? _tap;
 
     /// <summary>Muestras generadas desde el encendido.</summary>
     public long SamplesRendered => _rendered;
@@ -70,6 +85,7 @@ public sealed class AudioMixer
                 right[i] = Math.Clamp(right[i] + center[i], -1f, 1f);
             }
             Output.Write(left, right);
+            _tap?.Write(left, right);
             _rendered += count;
         }
     }

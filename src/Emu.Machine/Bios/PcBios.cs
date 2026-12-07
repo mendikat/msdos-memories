@@ -337,8 +337,17 @@ public sealed partial class PcBios
         // Área de datos del BIOS
         Mem.Ram.AsSpan(0x400, 0x100).Clear();
         int floppies = 1;
-        // disquete, coprocesador (486DX), ratón PS/2 (desde el 286: INT 15h C2h), vídeo 80x25 color
-        SetBda16(0x10, (ushort)(0x0001 | (Cpu.HasFpu ? 0x0002 : 0) | (Cpu.Model >= CpuModel.I80286 ? 0x0004 : 0) | 0x0020 | ((floppies - 1) << 6)));
+        // Puertos serie y paralelo: sus direcciones en 40:00 y 40:08 (los que no existen no ocupan hueco)
+        var serial = _m.SerialPorts.OfType<Emu.Hardware.Serial.Uart16550>().ToList();
+        for (int i = 0; i < serial.Count; i++) SetBda16(i * 2, serial[i].BasePort);
+        int parallel = _m.Parallel != null ? 1 : 0;
+        if (_m.Parallel is { } lpt) SetBda16(0x08, lpt.BasePort);
+        for (int i = 0; i < 4; i++) SetBda8(0x7C + i, 1); // tiempo de espera de los puertos serie
+        for (int i = 0; i < 3; i++) SetBda8(0x78 + i, 20); // y de las impresoras
+        // disquete, coprocesador (486DX), ratón PS/2 (desde el 286: INT 15h C2h), vídeo 80x25 color, nº de puertos
+        // serie (bits 9-11), puerto de juegos (bit 12) e impresoras (bits 14-15)
+        SetBda16(0x10, (ushort)(0x0001 | (Cpu.HasFpu ? 0x0002 : 0) | (Cpu.Model >= CpuModel.I80286 ? 0x0004 : 0) | 0x0020 | ((floppies - 1) << 6)
+                                | serial.Count << 9 | (_m.GamePort != null ? 0x1000 : 0) | parallel << 14));
         SetBda16(0x13, PcMachine.ConventionalMemoryKb);
         _typed.Clear(); // lo que quedara por teclear no sobrevive al reinicio
         SetBda16(0x1A, 0x1E);

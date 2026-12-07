@@ -41,6 +41,12 @@ public static class ConfigStore
     {
         config.Display ??= new DisplayConfig();
         config.Sound ??= new SoundConfig();
+        config.Input ??= new InputConfig();
+        config.Input.PadKeys ??= InputConfig.DefaultPadKeys();
+        config.Ports ??= new PortsConfig();
+        config.Ports.Com1 ??= new SerialPortConfig();
+        config.Ports.Com2 ??= new SerialPortConfig { Mode = SerialMode.Modem };
+        config.Capture ??= new CaptureConfig();
         config.RecentFloppies ??= new List<string>();
         // Disquetes de fuera de la aplicación que ahora se distribuyen con ella (disquetes\<perfil>\): se usa esa copia
         foreach (var (key, profile) in config.Profiles)
@@ -119,6 +125,18 @@ public static class ConfigStore
                     problems.Add($"La Gravis Ultrasound y la Sound Blaster no pueden compartir el DMA {sound.GusDma}.");
             }
         }
+        foreach (var (name, port) in new[] { ("COM1", config.Ports.Com1), ("COM2", config.Ports.Com2) })
+        {
+            if (port.ListenPort is { } listen && listen is < 1 or > 65535)
+                problems.Add($"{name}: puerto de escucha no válido ({listen}).");
+            if (port.Mode == SerialMode.NullModem && port.ListenPort is null && string.IsNullOrWhiteSpace(port.Host))
+                problems.Add($"{name}: el null-modem necesita un puerto donde escuchar o un equipo al que conectarse.");
+            if (port.Mode == SerialMode.NullModem && port.ListenPort is null && port.Port is < 1 or > 65535)
+                problems.Add($"{name}: puerto TCP no válido ({port.Port}).");
+        }
+        if (config.Ports.Com1.Mode == SerialMode.Mouse && config.Ports.Com2.Mode == SerialMode.Mouse)
+            problems.Add("Solo puede haber un ratón serie: está en COM1 y en COM2.");
+
         if (config.Display.FullScreenResolution is { } res && DisplayConfig.ParseResolution(res) is null)
             problems.Add($"Resolución de pantalla completa no válida: '{res}' (por ejemplo, 800x600).");
         foreach (var (name, color) in new[] { ("fondo", config.Display.TextBackground), ("texto", config.Display.TextForeground) })

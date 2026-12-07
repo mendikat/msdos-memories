@@ -37,6 +37,27 @@ public sealed class MachineRunner : IDisposable
     /// </summary>
     public double SpeedPercent { get; private set; } = 100;
 
+    /// <summary>
+    /// Fracción de la velocidad de CPU configurada que se usa (0-1): frena la CPU emulada sin frenar el tiempo,
+    /// para los juegos que van demasiado deprisa. Con 0 la CPU no avanza, pero los relojes siguen. Se cambia en marcha.
+    /// </summary>
+    public double Throttle
+    {
+        get => _throttle;
+        set => _throttle = (float)Math.Clamp(value, 0, 1);
+    }
+    volatile float _throttle = 1;
+
+    /// <summary>
+    /// Avance rápido: la máquina entera (CPU, temporizadores, sonido) va tan deprisa como pueda el anfitrión, sin
+    /// esperar al reloj real. Para instalaciones y esperas largas.
+    /// </summary>
+    public bool FastForward { get => _fastForward; set => _fastForward = value; }
+    volatile bool _fastForward;
+
+    /// <summary>Milisegundos emulados por milisegundo real en el último segundo (1 = tiempo real; más en avance rápido).</summary>
+    public double TimeRate { get; private set; } = 1;
+
     /// <summary>Error no controlado dentro de la emulación (se notifica en el hilo de emulación).</summary>
     public event Action<Exception>? Faulted;
 
@@ -66,7 +87,7 @@ public sealed class MachineRunner : IDisposable
         double budget = ticksPerSlice; // instrucciones por rodaja que el anfitrión puede ejecutar a tiempo
         double tickCostMs = 0;
         long lastInstructions = _machine.Cpu.InstructionCount;
-        double lastReport = 0, budgetSum = 0;
+        double lastReport = 0, budgetSum = 0, lastEmulated = 0;
         int slices = 0;
 
         if (OperatingSystem.IsWindows()) timeBeginPeriod(1); // Sleep(1) duerme 1 ms y no los 15,6 ms por defecto
@@ -80,30 +101,49 @@ public sealed class MachineRunner : IDisposable
                 if (Paused)
                 {
                     emulatedMs = realMs;
+                    lastEmulated = _machine.Scheduler.NowMs;
                     Thread.Sleep(10);
                     continue;
                 }
 
-                if (realMs - emulatedMs > MaxLagMs) emulatedMs = realMs - MaxLagMs; // parón del anfitrión (depurador, suspensión)
-
-                if (emulatedMs < realMs)
+                if (FastForward)
                 {
-                    // Cada rodaja es 1 ms emulado: las instrucciones que quepan y el resto en espera
-                    long run = Math.Min(ticksPerSlice, (long)budget);
+                    // Sin esperar al reloj: rodajas completas seguidas, durante unos 10 ms reales antes de atender órdenes
+                    double until = realMs + 10;
+                    while (clock.Elapsed.TotalMilliseconds < until && FastForward && !_stop)
+                    {
+                        _machine.Run(ticksPerSlice);
+                        emulatedMs += SliceMs;
+                        budgetSum += ticksPerSlice;
+                        slices++;
+                    }
+                    if (emulatedMs < clock.Elapsed.TotalMilliseconds) emulatedMs = clock.Elapsed.TotalMilliseconds;
+                }
+                else if (realMs - emulatedMs > MaxLagMs) emulatedMs = realMs - MaxLagMs; // parón del anfitrión (depurador, suspensión)
+
+                if (FastForward) { }
+                else if (emulatedMs < realMs)
+                {
+                    // Cada rodaja es 1 ms emulado: las instrucciones que quepan (con el freno, si lo hay) y el resto en espera
+                    long run = Math.Min((long)(ticksPerSlice * _throttle), (long)budget);
                     long start = clock.ElapsedTicks;
                     _machine.Run(run);
                     long spent = clock.ElapsedTicks - start;
                     if (run < ticksPerSlice) _machine.Idle(ticksPerSlice - run);
                     emulatedMs += SliceMs;
-                    budgetSum += run;
+                    budgetSum += Math.Min(ticksPerSlice, (long)budget); // el freno pedido no cuenta como falta de velocidad
                     slices++;
 
                     // Coste medio por tick (las esperas en HLT salen casi gratis) → ticks que caben en una fracción de cada
                     // milisegundo real. Solo cuenta lo que tarda en ejecutar: el retraso acumulado no sirve de medida, porque
                     // incluye lo que se pasa de más Thread.Sleep y la carga de otros hilos, y recortaba la CPU sin motivo.
-                    double costMs = spent * 1000.0 / Stopwatch.Frequency / Math.Max(1, run);
-                    tickCostMs = tickCostMs == 0 ? costMs : tickCostMs + (costMs - tickCostMs) * 0.02;
-                    budget = Math.Clamp(Share * SliceMs / tickCostMs, ticksPerSlice * MinBudget, ticksPerSlice);
+                    // Con un freno fuerte se ejecuta tan poco que la medida no es fiable: se mantiene la anterior
+                    if (run >= ticksPerSlice / 20)
+                    {
+                        double costMs = spent * 1000.0 / Stopwatch.Frequency / Math.Max(1, run);
+                        tickCostMs = tickCostMs == 0 ? costMs : tickCostMs + (costMs - tickCostMs) * 0.02;
+                        budget = Math.Clamp(Share * SliceMs / tickCostMs, ticksPerSlice * MinBudget, ticksPerSlice);
+                    }
                 }
                 else
                 {
@@ -115,6 +155,8 @@ public sealed class MachineRunner : IDisposable
                     long instructions = _machine.Cpu.InstructionCount;
                     Mips = (instructions - lastInstructions) / ((realMs - lastReport) * 1000.0);
                     SpeedPercent = slices == 0 ? 100 : budgetSum * 100 / (slices * (double)ticksPerSlice);
+                    TimeRate = (_machine.Scheduler.NowMs - lastEmulated) / (realMs - lastReport);
+                    lastEmulated = _machine.Scheduler.NowMs;
                     budgetSum = 0;
                     slices = 0;
                     lastInstructions = instructions;

@@ -2,14 +2,18 @@
 
 Emulador de PC en C# (.NET 10 + WPF) que arranca el MS-DOS original desde imágenes de disco (probado con 3.31, 4.01, 5.0 y 6.22).
 
+**MS-DOS no se incluye.** Tiene derechos de autor: tienes que aportar tus propias imágenes de disco o disquetes
+(ver [Otras versiones e idiomas](#otras-versiones-e-idiomas-winworld)). Lo mismo vale para Windows 3.x y cualquier
+otro programa que ejecutes en el emulador.
+
 ## Estructura
 
 | Proyecto | Contenido |
 |---|---|
 | `src/Emu.Core` | CPU x86 (`X86/`), buses de memoria y E/S (`Bus/`), planificador de eventos (`Timing/`) |
-| `src/Emu.Hardware` | PIC 8259 ×2, PIT 8254, DMA 8237, teclado 8042, CMOS/RTC, VGA y S3 Trio64, tarjetas de sonido (`Audio/`) |
+| `src/Emu.Hardware` | PIC 8259 ×2, PIT 8254, DMA 8237, teclado 8042, CMOS/RTC, VGA y S3 Trio64, tarjetas de sonido (`Audio/`), puerto de juegos, UART 16550 (`Serial/`), puerto paralelo |
 | `src/Emu.Storage` | Imágenes de disco, overlay de escritura, geometría CHS, lector FAT12/16, importación de disquetes y archivos comprimidos |
-| `src/Emu.Machine` | BIOS emulado (`Bios/`), redirector de red de DOS (`Dos/`), máquina completa, bucle en tiempo real, renderizado de texto |
+| `src/Emu.Machine` | BIOS emulado (`Bios/`), redirector de red de DOS (`Dos/`), máquina completa, bucle en tiempo real, renderizado de texto, módem y null-modem por TCP (`Serial/`), impresora a PDF (`Printing/`) |
 | `src/Emu.HostFs` | Carpetas del anfitrión vistas desde DOS (nombres 8.3, atributos, fechas) e imágenes ISO 9660 |
 | `src/Emu.Config` | `config.json`: perfiles por versión, máquina, unidades montadas |
 | `src/Emu.App` | Interfaz WPF (`MsDosMemories.exe`) |
@@ -37,6 +41,9 @@ Emulador de PC en C# (.NET 10 + WPF) que arranca el MS-DOS original desde imáge
   Verificado con QBasic (SOUND/PLAY/BEEP y menús con el ratón)
 - [x] Después: 486DX con coprocesador x87, SVGA (VESA) y S3 Trio64, Sound Blaster Pro 2 y 16, OPL3, MPU-401,
   Gravis Ultrasound, CD-ROM, instantáneas, 4DOS y Windows 3.x (ver las secciones siguientes)
+- [x] Puertos: joystick con mandos de Xbox, COM1/COM2 (ratón serie, módem Hayes y null-modem por TCP), LPT1
+  (impresora a PDF, Covox, Disney Sound Source). Capturas, grabación de sonido y vídeo, filtros de imagen,
+  freno y avance rápido, guardado rápido
 
 ## SVGA (VESA)
 
@@ -73,6 +80,17 @@ los bordes (por defecto) o con su proporción 4:3, según **Pantalla → Imagen 
 (color 7) del modo texto, así que los programas en color y los modos gráficos se ven como siempre. Se guarda en
 `config.json` (`display.textBackground` y `display.textForeground`, como `#RRGGBB`) y se aplica al momento.
 
+## Filtros, capturas y grabación
+
+- **Pantalla → Filtro de imagen:** *Nítido* (píxeles tal cual), *Nítido uniforme* (amplía a un múltiplo entero y
+  suaviza solo el último paso: todos los píxeles del mismo tamaño sin bordes de sierra), *Suavizado* y *Monitor CRT*
+  (líneas de barrido y viñeta; sin curvatura).
+- **Ctrl+Alt+F6** (o el botón **Captura**) guarda la pantalla en PNG en `ImágenesMS-DOS Memories`.
+- **Ctrl+Alt+F7** (o **Sonido → Grabar el sonido**) graba lo que suena en WAV de 16 bits estéreo en `MúsicaMS-DOS Memories`.
+- **Ctrl+Alt+F8** (o el botón **Grabar**) graba vídeo AVI (MJPEG a 30 fps con el sonido en PCM) en
+  `VídeosMS-DOS Memories`. Al pasar de 1 GB sigue en otro fichero («parte 2»…). Se reproduce con el reproductor de
+  Windows, VLC o cualquier editor.
+
 ## Discos grandes y CD-ROM
 
 - **INT 13h extendido** (41h-48h, direccionamiento LBA): discos de más de 504 MB, sin el límite de CHS.
@@ -96,6 +114,10 @@ programados, ficheros abiertos) en `%APPDATA%\MsDosMemories\snapshots\*.mdmsnap`
   overlay actual se copia como `*.overlay.antes-de-instantanea`.
 - Las carpetas del anfitrión y la ISO del CD se vuelven a montar, pero su contenido no se guarda.
 - Solo se cargan con la misma compilación del emulador que las guardó.
+- Al pasar el ratón por una instantánea del menú se ve su miniatura.
+- **Ctrl+Alt+F5** guarda una instantánea rápida (una por versión, que se sobrescribe) y **Ctrl+Alt+F9** vuelve a ella
+  sin preguntar.
+- Las conexiones del módem y del null-modem no se guardan: al cargar, la línea está colgada.
 
 ## Velocidad: compila en Release
 
@@ -107,6 +129,12 @@ Si el anfitrión no da para los ciclos configurados, el tiempo emulado sigue igu
 `cycles=auto` de DOSBox): la CPU emulada ejecuta menos instrucciones por milisegundo y el resto del milisegundo pasa
 sin ejecutar, así que temporizadores, juegos y sonido mantienen su velocidad (como mucho bajan los fotogramas por
 segundo). La barra de estado muestra entonces «CPU al N % de lo configurado».
+
+El **deslizador de velocidad** de la barra de herramientas (y **Máquina → Velocidad**) frena la CPU del 100 % al 0 %
+de las instrucciones configuradas, para los juegos que van demasiado rápidos; el reloj y el sonido siguen a su ritmo
+(al 0 % la CPU queda parada, pero el tiempo corre). **Ctrl+Alt+F2** y **Ctrl+Alt+F3** bajan y suben de 10 en 10 y
+**Ctrl+Alt+F1** vuelve al 100 %. Mientras se mantiene **Ctrl+Alt+F10** la máquina entera va en avance rápido (CPU,
+temporizadores y juego tan deprisa como dé el ordenador, sin sonido), útil para saltar esperas e introducciones.
 
 ## Sonido
 
@@ -152,6 +180,51 @@ También hay un ratón PS/2 en el puerto auxiliar del 8042 (IRQ12) con la interf
 usa Windows 3.x con el controlador "Microsoft o IBM PS/2". Como los paquetes PS/2 son relativos, el puntero del
 programa se realinea con el del anfitrión llevándolo contra los bordes de la pantalla. Si Windows se instaló sin
 ratón, cámbialo desde DOS con `C:\WINDOWS\SETUP` (`INSTALAR` en la versión española).
+
+## Joystick y mandos
+
+El puerto de juegos (201h) está instalado por defecto (**Puertos → Joystick**) y lo manejan los mandos de Xbox o
+compatibles XInput: el stick izquierdo del primer mando es el joystick A, el derecho el joystick B y A, B, X, Y son
+los botones 1-4; un segundo mando hace de joystick B. El BIOS también responde a INT 15h AH=84h.
+
+**Puertos → Joystick → Asignar teclas a los botones del mando** convierte cualquier botón en una tecla del PC
+(por defecto la cruceta son los cursores, Start es Intro y Back es Esc), para jugar con el mando a juegos de teclado.
+
+## Puertos serie y paralelo
+
+**Puertos → COM1 / COM2** (3F8h IRQ 4 y 2F8h IRQ 3, UART 16550A con FIFO). En cada uno se conecta:
+
+- **Ratón serie** Microsoft de 2 botones, para MOUSE.COM, CTMOUSE o Windows 3.x con el controlador
+  «Microsoft Mouse (serie)». Solo puede haber uno.
+- **Módem Hayes por TCP** (COM2 por defecto): `ATDT bbs.ejemplo.com:23` (o `ATDT192168001002`, IP en 12 cifras)
+  conecta con una BBS de telnet; con un puerto de escucha recibe llamadas (RING, `ATA` o `ATS0=1`). Admite
+  `+++`, `ATH`, `ATO`, `ATZ`, `ATE`, `ATV`, registros S y colgar con DTR. No negocia telnet: algunas BBS
+  muestran unos caracteres de más al conectar.
+- **Null-modem por TCP:** dos emuladores (o un emulador y otro programa) unidos como con un cable cruzado; uno escucha
+  en un puerto y el otro se conecta a `servidor:puerto`. Sirve para jugar en red a juegos de dos jugadores por cable
+  serie o para pasar ficheros con Interlnk o Norton Commander.
+
+**Puertos → LPT1** (378h):
+
+- **Impresora:** lo que imprime DOS se guarda, a los 3 segundos de terminar, en `DocumentosMS-DOS MemoriesImpresiones`
+  como PDF (texto Courier en A4), texto o los bytes tal cual. Se quitan los códigos ESC/P y se convierte la página 437;
+  los gráficos de impresora no se reproducen.
+- **Covox Speech Thing** y **Disney Sound Source:** DAC de 8 bits en el puerto paralelo, como los que admiten muchos
+  juegos de 1989-1993.
+
+## Atajos del emulador
+
+| Teclas | Acción |
+|---|---|
+| F11 o Alt+Intro | Pantalla completa |
+| Ctrl+Mayús+C / V | Copiar la pantalla / pegar tecleando |
+| Ctrl+Alt+F1 / F2 / F3 | CPU al 100 % / −10 % / +10 % |
+| Ctrl+Alt+F5 / F9 | Guardado rápido / carga rápida |
+| Ctrl+Alt+F6 | Captura PNG |
+| Ctrl+Alt+F7 / F8 | Grabar sonido / vídeo (otra vez para parar) |
+| Ctrl+Alt+F10 (mantener) | Avance rápido |
+
+Ninguno llega a DOS. **Ayuda → Teclado y atajos** los muestra sobre un teclado dibujado.
 
 ## 4DOS (completado con Tab)
 
@@ -237,6 +310,17 @@ dotnet run -c Release --project src/Emu.App
 
 La configuración vive en `%APPDATA%\MsDosMemories\config.json`. La primera vez se crea a partir de `src/Emu.App/config.default.json`.
 
+### Publicar una versión
+
+Al subir una etiqueta `vN.N.N`, GitHub Actions ([release.yml](.github/workflows/release.yml)) compila, pasa los
+tests y crea una release con `MsDosMemories-N.N.N-win-x64.zip`: un solo ejecutable autocontenido (no hace falta
+instalar .NET) junto a la carpeta de 4DOS y la configuración por defecto.
+
+```powershell
+git tag v1.0.0
+git push origin v1.0.0
+```
+
 ### Herramientas
 
 ```powershell
@@ -281,3 +365,9 @@ No se reproducen (19 casos): lecturas de puertos internos del 386EX (`IN 1Fh/21h
 Tampoco hay conmutación de tareas por hardware (TSS/puertas de tarea): ningún programa de DOS habitual la usa.
 
 Los tests de arranque usan las imágenes de `F:\programas\emuladores\dosbox\dos` (o `EMU_DOS_IMAGES`); si no están, se omiten.
+
+## Licencia
+
+El código de MS-DOS Memories se distribuye con licencia [MIT](LICENSE). 4DOS conserva su propia licencia
+(`src/Emu.App/4dos/LICENSE.TXT`), y MS-DOS, Windows y los demás programas que se ejecutan en el emulador son de sus
+respectivos dueños.

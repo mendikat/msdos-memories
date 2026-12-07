@@ -6,7 +6,10 @@ using Emu.Hardware.Audio;
 using Emu.HostFs;
 using Emu.Machine.Input;
 using Emu.Machine.Bios;
+using Emu.Hardware.Serial;
 using Emu.Machine.Dos;
+using Emu.Machine.Printing;
+using Emu.Machine.Serial;
 using Emu.Machine.Video;
 using Emu.Storage;
 
@@ -56,7 +59,38 @@ public sealed class MachineOptions
 
     /// <summary>Tarjeta de vídeo que declara la BIOS.</summary>
     public Emu.Core.VideoAdapter Video { get; init; } = Emu.Core.VideoAdapter.Svga;
+
+    /// <summary>Puerto de juegos en 201h (joysticks).</summary>
+    public bool GamePort { get; init; } = true;
+
+    /// <summary>COM1 (3F8h, IRQ 4) y COM2 (2F8h, IRQ 3), y lo que llevan conectado.</summary>
+    public SerialOptions Com1 { get; init; } = new(SerialKind.Empty);
+    public SerialOptions Com2 { get; init; } = new(SerialKind.Absent);
+
+    /// <summary>Lo conectado a LPT1 (378h); null: no hay puerto paralelo.</summary>
+    public ParallelDevice? Lpt1 { get; init; } = ParallelDevice.Printer;
+
+    /// <summary>Carpeta y formato de lo que se imprime por LPT1.</summary>
+    public string PrintFolder { get; init; } = Path.Combine(Path.GetTempPath(), "MsDosMemories", "impresiones");
+    public PrintFormat PrintFormat { get; init; } = PrintFormat.Pdf;
 }
+
+/// <summary>Qué hay en un puerto serie.</summary>
+public enum SerialKind
+{
+    /// <summary>El puerto no existe.</summary>
+    Absent,
+    /// <summary>El puerto existe, sin nada conectado.</summary>
+    Empty,
+    /// <summary>Ratón serie de Microsoft.</summary>
+    Mouse,
+    /// <summary>Módem Hayes por TCP (ATDT servidor:puerto); escucha llamadas en <see cref="SerialOptions.ListenPort"/>.</summary>
+    Modem,
+    /// <summary>Cable null-modem por TCP: escucha en <see cref="SerialOptions.ListenPort"/> o se conecta a Host:Port.</summary>
+    NullModem,
+}
+
+public sealed record SerialOptions(SerialKind Kind, int? ListenPort = null, string? Host = null, int Port = 0);
 
 /// <summary>Unidad de disco vista por el BIOS (INT 13h).</summary>
 public sealed class DiskDrive(byte number)
@@ -174,6 +208,21 @@ public sealed class PcMachine : IDisposable
         }
         Mpu401 = new Mpu401();
         if (options.Mpu401) Mpu401.RegisterPorts(Io);
+
+        // Puertos: juegos, serie y paralelo
+        if (options.GamePort)
+        {
+            GamePort = new GamePort(() => Scheduler.NowMs);
+            GamePort.RegisterPorts(Io);
+        }
+        SerialPorts = [CreateSerial(options.Com1, 0x3F8, 4), CreateSerial(options.Com2, 0x2F8, 3)];
+        if (options.Lpt1 is { } lpt)
+        {
+            Parallel = new ParallelPort(ParallelPort.Lpt1, lpt, Mixer.Sync);
+            Parallel.RegisterPorts(Io);
+            if (Parallel.IsSound) Mixer.Add(Parallel);
+            else Parallel.Printer = Printer = new PrinterSpool(Scheduler, options.PrintFolder, options.PrintFormat);
+        }
         ScheduleAudioSync();
 
         FloppyA = new DiskDrive(0x00);
@@ -214,6 +263,33 @@ public sealed class PcMachine : IDisposable
     /// <summary>Interfaz MIDI MPU-401 en 330h (modo UART); la música sale por <see cref="Mpu401.Output"/>.</summary>
     public Mpu401 Mpu401 { get; }
     public PcBios Bios { get; }
+
+    /// <summary>Puerto de juegos (null si está desactivado).</summary>
+    public GamePort? GamePort { get; }
+
+    /// <summary>COM1 y COM2 (null el que no existe).</summary>
+    public Uart16550?[] SerialPorts { get; } = [];
+
+    /// <summary>LPT1 (null si no hay).</summary>
+    public ParallelPort? Parallel { get; }
+
+    /// <summary>Cola de la impresora de LPT1 (null si no hay impresora).</summary>
+    public PrinterSpool? Printer { get; }
+
+    Uart16550? CreateSerial(SerialOptions options, ushort port, int irq)
+    {
+        if (options.Kind == SerialKind.Absent) return null;
+        var uart = new Uart16550(port, irq, Scheduler, () => Pic.RaiseIrq(irq), () => Pic.LowerIrq(irq));
+        uart.RegisterPorts(Io);
+        uart.Peer = options.Kind switch
+        {
+            SerialKind.Mouse => new SerialMouse(HostMouse),
+            SerialKind.Modem => new HayesModem(options.ListenPort),
+            SerialKind.NullModem => new NullModemLink(options.ListenPort, options.Host, options.Port),
+            _ => null,
+        };
+        return uart;
+    }
 
     /// <summary>Ratón del anfitrión (lo alimenta la interfaz; lo lee el controlador INT 33h).</summary>
     public HostMouse HostMouse { get; } = new();
@@ -305,6 +381,8 @@ public sealed class PcMachine : IDisposable
 
     public void Dispose()
     {
+        foreach (var uart in SerialPorts) (uart?.Peer as IDisposable)?.Dispose();
+        Printer?.Flush(); // lo que quedara por imprimir no se pierde al apagar
         Redirector?.Reset();
         foreach (var cd in Redirector?.CdRomDrives ?? []) cd.SetImage(null); // cierra la ISO
         FloppyA.Insert(null);

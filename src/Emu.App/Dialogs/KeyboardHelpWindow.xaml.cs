@@ -36,6 +36,16 @@ public partial class KeyboardHelpWindow : Window
             "Ctrl+Inter: interrumpe el programa de DOS", "Llega a DOS", "IconYellow"),
         new([["Alt", "nº del teclado numérico"]], ["AltL", .. NumpadDigits],
             "Escribir un carácter por su código (Alt+164 = ñ, Alt+219 = █)", "Llega a DOS", "IconYellow"),
+        new([["Ctrl", "Alt", "F5"], ["Ctrl", "Alt", "F9"]], ["CtrlL", "AltL", "F5", "F9"],
+            "Guardado rápido de la máquina (F5) y volver a él al instante (F9)", "Se la queda el emulador", "IconGreen"),
+        new([["Ctrl", "Alt", "F6"]], ["CtrlL", "AltL", "F6"],
+            "Guardar una captura de la pantalla (PNG en Imágenes)", "Se la queda el emulador", "IconMagenta"),
+        new([["Ctrl", "Alt", "F7"], ["Ctrl", "Alt", "F8"]], ["CtrlL", "AltL", "F7", "F8"],
+            "Grabar el sonido en WAV (F7) o vídeo con sonido en AVI (F8); otra vez para parar", "Se la queda el emulador", "IconRed"),
+        new([["Ctrl", "Alt", "F2"], ["Ctrl", "Alt", "F3"], ["Ctrl", "Alt", "F1"]], ["CtrlL", "AltL", "F1", "F2", "F3"],
+            "Velocidad de la CPU: −10 % (F2), +10 % (F3) o 100 % (F1)", "Se la queda el emulador", "IconBlue"),
+        new([["Ctrl", "Alt", "F10"]], ["CtrlL", "AltL", "F10"],
+            "Avance rápido mientras se mantiene pulsada (sin sonido)", "Se la queda el emulador", "IconCyan"),
     ];
 
     const double U = 46, Gap = 5, Depth = 4;

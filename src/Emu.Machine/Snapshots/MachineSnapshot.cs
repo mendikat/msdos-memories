@@ -44,8 +44,11 @@ public static class MachineSnapshot
     public const string Extension = ".mdmsnap";
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
-    /// <summary>Guarda la máquina. Llamar desde el hilo de emulación (o con la máquina parada).</summary>
-    public static void Save(PcMachine machine, SnapshotInfo info, Stream output)
+    /// <summary>
+    /// Guarda la máquina. Llamar desde el hilo de emulación (o con la máquina parada). <paramref name="thumbnail"/>:
+    /// miniatura de la pantalla en PNG, para mostrarla al elegir instantánea (opcional).
+    /// </summary>
+    public static void Save(PcMachine machine, SnapshotInfo info, Stream output, byte[]? thumbnail = null)
     {
         info.BuildId = ObjectGraph.BuildId;
         info.Created = DateTime.Now;
@@ -61,6 +64,22 @@ public static class MachineSnapshot
             ObjectGraph.Write(stream, machine, new SaveResolver(machine));
         WriteDisk(zip, "disk-hd.bin", machine.HardDisk.Media);
         WriteDisk(zip, "disk-fd.bin", machine.FloppyA.Media);
+        if (thumbnail != null)
+        {
+            using var stream = zip.CreateEntry("thumb.png", CompressionLevel.NoCompression).Open();
+            stream.Write(thumbnail);
+        }
+    }
+
+    /// <summary>Miniatura PNG de la instantánea (null si no tiene).</summary>
+    public static byte[]? ReadThumbnail(Stream input)
+    {
+        using var zip = new ZipArchive(input, ZipArchiveMode.Read, leaveOpen: true);
+        if (zip.GetEntry("thumb.png") is not { } entry) return null;
+        using var stream = entry.Open();
+        var data = new MemoryStream();
+        stream.CopyTo(data);
+        return data.ToArray();
     }
 
     static void WriteDisk(ZipArchive zip, string name, IBlockDevice? media)
