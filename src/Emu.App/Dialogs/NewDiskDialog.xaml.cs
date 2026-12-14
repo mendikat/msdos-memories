@@ -33,7 +33,7 @@ public partial class NewDiskDialog : Window
                 SourceBox.Items.Add(new ComboBoxItem { Content = $"{profile.DisplayName}  ({profile.Floppies.Count} disquetes)", Tag = key });
             SourceBox.SelectedIndex = 0;
             InfoText.Text = "Se crea el disco vacío y una versión nueva que arranca desde el disco 1 de instalación. " +
-                            "Cuando el programa de instalación pida otro disco, cámbialo en el menú Disquete A:.";
+                            "Cuando el programa de instalación pida otro disco, cámbialo en el menú Unidades → A: disquete.";
         }
         SourceBox.SelectionChanged += (_, _) => SuggestPath();
         SuggestPath();

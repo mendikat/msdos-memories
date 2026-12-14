@@ -102,11 +102,6 @@
                 <MenuItem Header="(sonido)" IsEnabled="False" />
             </MenuItem>
 
-            <MenuItem Header="_Disquete A:" x:Name="FloppyMenu" SubmenuOpened="FloppyMenu_Opened">
-                <!-- Se rellena al abrirse -->
-                <MenuItem Header="(vacío)" IsEnabled="False" />
-            </MenuItem>
-
             <MenuItem Header="_Unidades" x:Name="DrivesMenu" SubmenuOpened="DrivesMenu_Opened">
                 <!-- Se rellena al abrirse -->
                 <MenuItem Header="(ninguna)" IsEnabled="False" />

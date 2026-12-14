@@ -6,6 +6,53 @@ Emulador de PC en C# (.NET 10 + WPF) que arranca el MS-DOS original desde imáge
 (ver [Otras versiones e idiomas](#otras-versiones-e-idiomas-winworld)). Lo mismo vale para Windows 3.x y cualquier
 otro programa que ejecutes en el emulador.
 
+## Galería
+
+Pulsa una imagen para verla a tamaño completo.
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/screenshoot/arranque.png"><img src="docs/screenshoot/arranque.png" alt="Arranque de MS-DOS 6.22" width="420"></a><br>
+      <sub>Arranque de MS-DOS 6.22</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/screenshoot/windows-3x.png"><img src="docs/screenshoot/windows-3x.png" alt="Windows 3.x en español" width="420"></a><br>
+      <sub>Windows 3.x en español</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/screenshoot/prince-of-persia.png"><img src="docs/screenshoot/prince-of-persia.png" alt="Prince of Persia" width="420"></a><br>
+      <sub>Prince of Persia</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/screenshoot/basic.png"><img src="docs/screenshoot/basic.png" alt="Un programa en BASIC" width="420"></a><br>
+      <sub>Un programa en BASIC</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/screenshoot/menu-version.png"><img src="docs/screenshoot/menu-version.png" alt="Menú Versión: un perfil por cada MS-DOS" width="420"></a><br>
+      <sub>Menú Versión: un perfil por cada MS-DOS</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/screenshoot/menu-sonido.png"><img src="docs/screenshoot/menu-sonido.png" alt="Menú Sonido: Sound Blaster, AdLib, MIDI…" width="420"></a><br>
+      <sub>Menú Sonido: Sound Blaster, AdLib, MIDI…</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/screenshoot/teclado-y-atajos.png"><img src="docs/screenshoot/teclado-y-atajos.png" alt="Teclado y atajos" width="420"></a><br>
+      <sub>Teclado y atajos</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/screenshoot/configuracion.png"><img src="docs/screenshoot/configuracion.png" alt="Configuración de la máquina" width="420"></a><br>
+      <sub>Configuración de la máquina</sub>
+    </td>
+  </tr>
+</table>
+
 ## Estructura
 
 | Proyecto | Contenido |
@@ -256,7 +303,7 @@ INT 16h espera tecla con `HLT`, así que la CPU duerme cuando DOS está ocioso.
 
 **Archivo → Instalar MS-DOS en un disco nuevo...** crea un disco vacío (20-500 MB, 16 cabezas × 63 sectores) en
 `%APPDATA%\MsDosMemories\discos` y un perfil que arranca desde el disco 1. El programa de instalación hace FDISK,
-FORMAT y la copia; cuando pida otro disquete, cámbialo en **Disquete A:**. Cuando C: ya arranca, el perfil deja de
+FORMAT y la copia; cuando pida otro disquete, cámbialo en **Unidades → A:**. Cuando C: ya arranca, el perfil deja de
 insertar el disco 1 por sí solo. Con 6.22 la instalación completa tarda ~30 s.
 
 ### Otras versiones e idiomas (WinWorld)

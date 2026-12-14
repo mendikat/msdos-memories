@@ -993,15 +993,8 @@ public partial class MainWindow : Window
         StartSession();
     }
 
-    void FloppyMenu_Opened(object sender, RoutedEventArgs e)
-    {
-        if (!OpenedItself(sender, e)) return;
-        FloppyMenu.Items.Clear();
-        foreach (var item in BuildFloppyItems()) FloppyMenu.Items.Add(item);
-    }
-
     /// <summary>
-    /// Elementos del menú del disquete: los del perfil activo que están dentro de la aplicación (los que se distribuyen
+    /// Elementos del submenú del disquete (en Unidades y en el botón de la barra): los del perfil activo que están dentro de la aplicación (los que se distribuyen
     /// con ella y los importados) y los usados recientemente. No hay acceso a otras imágenes del equipo.
     /// </summary>
     List<Control> BuildFloppyItems()
@@ -1317,18 +1310,34 @@ public partial class MainWindow : Window
         StartSession();
     }
 
+    /// <summary>Título de una sección de Unidades, separada de la anterior por una línea.</summary>
+    void AddDrivesSection(string title)
+    {
+        if (DrivesMenu.Items.Count > 0) DrivesMenu.Items.Add(new Separator());
+        DrivesMenu.Items.Add(new MenuItem { Header = title, IsEnabled = false, FontWeight = FontWeights.SemiBold });
+    }
+
+    /// <summary>Menú Unidades, por secciones: disquete A:, CD-ROM, disco duro C: y unidades montadas.</summary>
     void DrivesMenu_Opened(object sender, RoutedEventArgs e)
     {
         if (!OpenedItself(sender, e)) return;
         DrivesMenu.Items.Clear();
 
-        // C: primero: el disco duro emulado, con sus cambios
+        AddDrivesSection("Disquete");
+        string inserted = _session?.FloppyPath is { } path ? Literal(Path.GetFileName(path)) : "vacío";
+        var floppy = new MenuItem { Header = $"_A:  disquete  ({inserted})", Icon = Glyph("\uE74E", "IconYellow") };
+        foreach (var item in BuildFloppyItems()) floppy.Items.Add(item);
+        DrivesMenu.Items.Add(floppy);
+
+        AddDrivesSection("CD-ROM");
+        DrivesMenu.Items.Add(CdRomMenu());
+
+        AddDrivesSection("Disco duro");
         var hardDisk = new MenuItem { Header = "_C:  disco duro", Icon = Glyph("", "IconYellow") };
         FillHardDiskMenu(hardDisk);
         DrivesMenu.Items.Add(hardDisk);
-        DrivesMenu.Items.Add(CdRomMenu());
-        DrivesMenu.Items.Add(new Separator());
 
+        AddDrivesSection("Unidades montadas");
         foreach (var mount in _config.Mounts.OrderBy(m => m.Letter))
         {
             char letter = char.ToUpperInvariant(mount.Letter);
@@ -1360,8 +1369,6 @@ public partial class MainWindow : Window
             }
             DrivesMenu.Items.Add(item);
         }
-        if (DrivesMenu.Items.Count > 0) DrivesMenu.Items.Add(new Separator());
-
         var add = new MenuItem { Header = "_Montar una carpeta o un zip...", Icon = Glyph("", "IconGreen") };
         add.Click += AddMount_Click;
         DrivesMenu.Items.Add(add);
@@ -1559,7 +1566,7 @@ public partial class MainWindow : Window
         RefreshStatus();
     }
 
-    /// <summary>Botón "Disquete" de la barra: despliega las mismas imágenes que el menú Disquete A:.</summary>
+    /// <summary>Botón "Disquete" de la barra: despliega las mismas imágenes que Unidades → A:.</summary>
     void OpenFloppy_Click(object sender, RoutedEventArgs e)
     {
         var button = (FrameworkElement)sender;
