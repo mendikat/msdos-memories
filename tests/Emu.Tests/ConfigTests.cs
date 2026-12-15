@@ -132,22 +132,17 @@ public class ConfigTests
     {
         string path = Path.Combine(FindRepoRoot(), "src", "Emu.App", "config.default.json");
         var config = ConfigStore.Load(path);
-        Assert.Equal("6.22", config.ActiveProfile);
-        Assert.Equal(4, config.Profiles.Count);
-        Assert.Contains("3.31", config.Profiles.Keys);
+        Assert.Empty(config.Profiles); // MS-DOS no viene con el emulador: cada uno importa el suyo
+        Assert.Empty(config.Mounts);
+        Assert.Empty(ConfigStore.Validate(config)); // sin versiones no es un error: la pantalla explica qué hacer
     }
 
     [Fact]
-    public void DefaultTemplate_FloppiesShipWithTheApp()
+    public void DefaultTemplate_HasNoPathsOfThisComputer()
     {
-        string root = FindRepoRoot();
-        var config = ConfigStore.Load(Path.Combine(root, "src", "Emu.App", "config.default.json"));
-        foreach (var (key, profile) in config.Profiles)
-            foreach (string floppy in profile.Floppies)
-            {
-                Assert.True(AppPaths.IsInsideApp(floppy), floppy);
-                Assert.True(File.Exists(Path.Combine(root, "disquetes", key, Path.GetFileName(floppy))), floppy);
-            }
+        // La plantilla va en la release: una ruta como F:/... o C:\Users\... solo existiría en el PC de quien compila
+        string text = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "Emu.App", "config.default.json"));
+        Assert.DoesNotMatch(@"[A-Za-z]:[/\\]", text);
     }
 
     [Fact]

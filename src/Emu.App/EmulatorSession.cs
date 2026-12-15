@@ -186,8 +186,9 @@ sealed class EmulatorSession : IDisposable
                 drives.Add(cdDrive);
             }
             // DOS necesita LASTDRIVE ≥ la letra de cada unidad: se pone Z siempre, para poder montar en caliente
-            // cualquier letra. Se ajusta en el overlay (la imagen original no cambia).
-            if (hd != null && !profile.BootFromFloppy)
+            // cualquier letra. Se ajusta en el overlay (la imagen original no cambia). Se mira si se ha metido el disquete y
+            // no el perfil: en el primer arranque tras instalar, el perfil aún dice «desde disquete» pero ya arranca C:.
+            if (hd != null && fd == null)
             {
                 if (config.WriteMode is DiskWriteMode.Overlay or DiskWriteMode.Discard)
                 {
@@ -403,8 +404,6 @@ sealed class EmulatorSession : IDisposable
     }
 
     public void CtrlAltDel() => Runner.Post(m => m.WarmReset());
-
-    public void ColdReset() => Runner.Post(m => m.ColdReset());
 
     public void Dispose() => Runner.Dispose();
 

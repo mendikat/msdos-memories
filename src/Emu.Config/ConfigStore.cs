@@ -81,7 +81,11 @@ public static class ConfigStore
     {
         var problems = new List<string>();
 
-        if (config.Active is not { } profile)
+        if (config.Profiles.Count == 0)
+        {
+            // Primera vez: aún no hay ninguna versión de MS-DOS (la pantalla explica cómo conseguirla)
+        }
+        else if (config.Active is not { } profile)
         {
             problems.Add($"La versión activa '{config.ActiveProfile}' no existe.");
         }

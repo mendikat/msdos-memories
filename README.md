@@ -6,6 +6,78 @@ Emulador de PC en C# (.NET 10 + WPF) que arranca el MS-DOS original desde imáge
 (ver [Otras versiones e idiomas](#otras-versiones-e-idiomas-winworld)). Lo mismo vale para Windows 3.x y cualquier
 otro programa que ejecutes en el emulador.
 
+## En qué se diferencia de DOSBox
+
+DOSBox no ejecuta MS-DOS: lleva dentro su propio DOS, escrito en C++, que imita lo que esperan los juegos. Arrancas,
+montas carpetas con `MOUNT` y lanzas el juego. Es rápido y cómodo, pero ese DOS no es MS-DOS.
+
+**MS-DOS Memories arranca el MS-DOS de verdad** desde una imagen de disco, como un PC de la época: `CONFIG.SYS`,
+`AUTOEXEC.BAT`, `COMMAND.COM`, HIMEM, EMM386, SMARTDRV, `KEYB SP` o Windows 3.x funcionan como en una máquina real. Lo que
+el emulador hace por su cuenta es el hardware y el BIOS, más lo que en un PC habría que instalar aparte (el controlador del
+ratón, MSCDEX, la red IPX y las carpetas de Windows vistas como unidades), sin cargar nada en DOS.
+
+| | MS-DOS Memories | DOSBox |
+|---|---|---|
+| Sistema operativo | El MS-DOS original (3.31, 4.01, 5.0, 6.22) | Un DOS propio integrado |
+| Configuración | Ventana con menús y un perfil por versión de DOS | `dosbox.conf` y órdenes `MOUNT` (algunas variantes tienen menús) |
+| Instantáneas | Guardar y cargar el estado exacto de la máquina | No en el DOSBox original; sí en DOSBox-X |
+| Extras | 4DOS integrado, copiar y pegar texto, `CDPLAY`, SoundFont propia, instalar DOS y Windows desde disquetes | Según la variante (Staging, X) |
+| Plataforma | Windows (C#, .NET 10, WPF) | Windows, macOS, Linux y otras |
+| Madurez | Proyecto joven, probado con pocos juegos | Más de 20 años y miles de juegos probados |
+
+En resumen: DOSBox busca que el juego arranque cuanto antes en cualquier sistema; MS-DOS Memories recrea un PC con MS-DOS
+de verdad, manejado desde una interfaz de Windows. Puedes unirte a una partida IPX de DOSBox, y él a una tuya.
+
+## Qué ofrece
+
+**La máquina**
+
+- CPU 8086/80186, 386 y 486DX con coprocesador matemático; modo protegido, paginación y V86. Pasa el 100 % de las
+  pruebas SingleStepTests del 8088 (3.007.000 casos) y 1.758.680 de 1.758.699 de las del 386 en modo real.
+- MS-DOS 3.31, 4.01, 5.0 y 6.22 llegan al prompt; HIMEM, `DOS=HIGH`, SMARTDRV y EMM386 (UMB y EMS) funcionan.
+- Windows 3.x y Windows for Workgroups 3.11 en modo 386 mejorado.
+- La velocidad se ajusta con un deslizador para los juegos que van demasiado rápidos, y hay avance rápido.
+
+**Discos y unidades**
+
+- Imágenes de disco duro y de disquete. Los cambios van a un overlay y la imagen original no se modifica.
+- Discos de más de 504 MB (INT 13h extendido).
+- Carpetas de Windows y archivos `.zip`, `.7z` o `.rar` montados como unidades de DOS, sin instalar nada en DOS.
+- CD-ROM con imágenes ISO y CUE/BIN, con música de CD. `CDPLAY.COM` toca CD de audio desde la línea de órdenes.
+- Instalación de MS-DOS desde los disquetes originales (los `.7z` de WinWorld) en un disco nuevo, y de Windows 3.x.
+
+**Vídeo**
+
+- VGA con memoria planar real: modos de IBM, Mode X y programación directa de los registros.
+- SVGA VESA y un S3 Trio64 con aceleración 2D y VBE 2.0 (15, 16 y 32 bits).
+- CGA, Tandy 1000 y Hercules con sus propios registros, no como una VGA recortada.
+- Pantalla completa, filtros de imagen (nítido, nítido uniforme, suavizado y monitor CRT) y colores del texto a elegir.
+
+**Sonido**
+
+- Altavoz del PC, AdLib (OPL2) y OPL3.
+- Sound Blaster 2.0, Pro 2 y 16, con ADPCM de Creative.
+- Gravis Ultrasound.
+- MPU-401 por el MIDI de Windows o por un sintetizador propio con SoundFont (`.sf2`).
+- Sonido de tres voces de la Tandy.
+- Covox y Disney Sound Source en el puerto paralelo.
+
+**Entrada, puertos y red**
+
+- Ratón de DOS (INT 33h), ratón PS/2 y ratón serie.
+- Joystick con mandos de Xbox, que también pueden hacer de teclado.
+- COM1 y COM2 con módem Hayes por TCP (para BBS de telnet) y null-modem por TCP.
+- LPT1 con impresora que guarda en PDF.
+- Partidas en red IPX, compatibles con IPXNET de DOSBox.
+
+**Comodidades**
+
+- Instantáneas con miniatura, más un guardado y una carga rápidos.
+- Copiar el texto de la pantalla y pegar tecleando.
+- Capturas PNG, grabación de sonido (WAV) y de vídeo (AVI).
+- 4DOS (completa nombres con Tab y guarda el historial) activado por defecto.
+- Un perfil por versión de DOS.
+
 ## Galería
 
 Pulsa una imagen para verla a tamaño completo.
@@ -52,46 +124,6 @@ Pulsa una imagen para verla a tamaño completo.
     </td>
   </tr>
 </table>
-
-## Estructura
-
-| Proyecto | Contenido |
-|---|---|
-| `src/Emu.Core` | CPU x86 (`X86/`), buses de memoria y E/S (`Bus/`), planificador de eventos (`Timing/`) |
-| `src/Emu.Hardware` | PIC 8259 ×2, PIT 8254, DMA 8237, teclado 8042, CMOS/RTC, VGA y S3 Trio64, CGA/Tandy/Hercules, tarjetas de sonido y sintetizador SoundFont (`Audio/`), puerto de juegos, UART 16550 (`Serial/`), puerto paralelo |
-| `src/Emu.Storage` | Imágenes de disco, overlay de escritura, geometría CHS, lector FAT12/16, importación de disquetes y archivos comprimidos |
-| `src/Emu.Machine` | BIOS emulado (`Bios/`), redirector de red de DOS (`Dos/`), máquina completa, bucle en tiempo real, renderizado de texto, módem y null-modem por TCP (`Serial/`), red IPX por UDP (`Network/`), impresora a PDF (`Printing/`) |
-| `src/Emu.HostFs` | Carpetas del anfitrión vistas desde DOS (nombres 8.3, atributos, fechas) e imágenes de CD (ISO 9660 y CUE/BIN) |
-| `src/Emu.Config` | `config.json`: perfiles por versión, máquina, unidades montadas |
-| `src/Emu.App` | Interfaz WPF (`MsDosMemories.exe`) |
-| `tools/Emu.CpuTest` | Ejecuta la suite SingleStepTests contra la CPU |
-| `tools/Emu.Boot` | Arranca una imagen sin interfaz y vuelca la pantalla (diagnóstico) |
-| `tests/Emu.Tests` | Tests xUnit |
-
-## Estado
-
-- [x] Fase 0: solución, configuración, ventana
-- [x] Fase 1: CPU 8086/80186. Pasa el 100 % de SingleStepTests 8088 v2 (3.007.000 casos)
-- [x] Fase 2: BIOS, PIC, PIT, teclado, CMOS, arranque. MS-DOS 6.22, 5.0 y 4.01 llegan a `C:\>`
-- [x] Fase 3: 386 (modo protegido, paginación, V86). HIMEM, DOS=HIGH, SMARTDRV y EMM386 (UMB + EMS) funcionan.
-  SingleStepTests 80386 en modo real: 1.758.680 de 1.758.699 casos (ver "Desviaciones conocidas")
-- [x] Fase 4: carpetas de Windows como unidades de DOS (P:, R:…) mediante el redirector de red (INT 2Fh AH=11h).
-  Funciona en 3.31, 4.01, 5.0 y 6.22, también bajo EMM386
-- [x] Fase 5: ventana de Configuración (máquina, perfiles, discos), discos duros nuevos, instalación de MS-DOS desde
-  disquetes (verificada de principio a fin con 6.22), arranque A:→C: como un BIOS real, guardar/descartar el overlay
-- [x] Fase 6: gráficos CGA/EGA/VGA. Memoria planar real en A0000h (modos de escritura 0-3, latches, chain-4),
-  modos BIOS 0-7, 0Dh-13h con las tablas de registros de IBM, INT 10h gráfico (píxeles, texto, paleta, AH=1Bh).
-  La imagen se genera a partir de los registros (no del número de modo), así que Mode X y la programación directa
-  de la VGA también se ven. Verificado con QBasic en SCREEN 1, 9, 12 y 13
-- [x] Fase 7: sonido y ratón. Altavoz del PC, AdLib (OPL2 en 388h), Sound Blaster 2.0 (220h, IRQ 7, DMA 1) con
-  controlador DMA 8237, salida por waveOut con ~100 ms de latencia como mucho; controlador de ratón INT 33h en el BIOS.
-  Verificado con QBasic (SOUND/PLAY/BEEP y menús con el ratón)
-- [x] Después: 486DX con coprocesador x87, SVGA (VESA) y S3 Trio64, Sound Blaster Pro 2 y 16, OPL3, MPU-401,
-  Gravis Ultrasound, CD-ROM, instantáneas, 4DOS y Windows 3.x (ver las secciones siguientes)
-- [x] Puertos: joystick con mandos de Xbox, COM1/COM2 (ratón serie, módem Hayes y null-modem por TCP), LPT1
-  (impresora a PDF, Covox, Disney Sound Source). Capturas, grabación de sonido y vídeo, filtros de imagen,
-  freno y avance rápido, guardado rápido
-- [x] Música de CD (CUE/BIN), MIDI con SoundFont, Tandy 1000 y Hercules, partidas en red por IPX
 
 ## SVGA (VESA)
 
@@ -188,22 +220,16 @@ programados, ficheros abiertos) en `%APPDATA%\MsDosMemories\snapshots\*.mdmsnap`
 - Las conexiones del módem y del null-modem no se guardan: al cargar, la línea está colgada. La red IPX se vuelve a
   conectar sola.
 
-## Velocidad: compila en Release
+## Velocidad
 
-La compilación Debug emula unas 5 veces más despacio (≈3,6 MIPS frente a ≈20): los juegos van lentos y el sonido
-se corta. En VS Code, la configuración **MS-DOS Memories** compila y lanza Release; la de Debug queda solo para
-depurar. La barra de estado avisa si la emulación no llega al 95 % de la velocidad real o si es una compilación Debug.
-
-Si el anfitrión no da para los ciclos configurados, el tiempo emulado sigue igualmente al reloj real (como
-`cycles=auto` de DOSBox): la CPU emulada ejecuta menos instrucciones por milisegundo y el resto del milisegundo pasa
-sin ejecutar, así que temporizadores, juegos y sonido mantienen su velocidad (como mucho bajan los fotogramas por
-segundo). La barra de estado muestra entonces «CPU al N % de lo configurado».
-
-El **deslizador de velocidad** de la barra de herramientas (y **Máquina → Velocidad**) frena la CPU del 100 % al 0 %
-de las instrucciones configuradas, para los juegos que van demasiado rápidos; el reloj y el sonido siguen a su ritmo
-(al 0 % la CPU queda parada, pero el tiempo corre). **Ctrl+Alt+F2** y **Ctrl+Alt+F3** bajan y suben de 10 en 10 y
-**Ctrl+Alt+F1** vuelve al 100 %. Mientras se mantiene **Ctrl+Alt+F10** la máquina entera va en avance rápido (CPU,
-temporizadores y juego tan deprisa como dé el ordenador, sin sonido), útil para saltar esperas e introducciones.
+- **Siempre a tiempo real:** si el ordenador no llega a los ciclos configurados, la CPU emulada ejecuta menos
+  instrucciones, pero el reloj, los temporizadores y el sonido siguen a su ritmo, así que el juego no va a cámara lenta
+  (como mucho bajan los fotogramas por segundo). La barra de estado lo indica con «CPU al N % de lo configurado».
+- **Deslizador de velocidad** (barra de herramientas o **Máquina → Velocidad**): frena la CPU del 100 % al 0 % para los
+  juegos que van demasiado rápidos; el reloj y el sonido no cambian. **Ctrl+Alt+F2** y **Ctrl+Alt+F3** bajan y suben de
+  10 en 10, y **Ctrl+Alt+F1** vuelve al 100 %.
+- **Avance rápido:** mientras se mantiene **Ctrl+Alt+F10**, la máquina entera va tan deprisa como dé el ordenador, sin
+  sonido. Sirve para saltar esperas e introducciones.
 
 ## Sonido
 
@@ -346,8 +372,9 @@ insertar el disco 1 por sí solo. Con 6.22 la instalación completa tarda ~30 s.
 
 ### Otras versiones e idiomas (WinWorld)
 
-**Archivo → Descargar MS-DOS de WinWorld** abre <https://winworldpc.com/product/ms-dos> en el navegador: allí están
-casi todas las versiones (1.x-6.22, 7.1) y muchos idiomas. Descarga la variante de disquetes de 3,5" (1,44 MB),
+**Archivo → Descargar MS-DOS de WinWorld** (o el botón **Descargar MS-DOS** de la bienvenida, que aparece mientras no
+hay ninguna versión) despliega las versiones de 3.31 a 6.22 y abre en el navegador la página de la elegida en
+<https://winworldpc.com/product/ms-dos>, con sus idiomas. Descarga la variante de disquetes de 3,5" (1,44 MB),
 que llega como `.7z`. El emulador no la descarga por sí mismo: WinWorld pasa por una página de servidores, limita
 las descargas diarias y MS-DOS sigue teniendo derechos de autor.
 
@@ -385,6 +412,22 @@ vectores al pasar a la HMA). No hace falta ningún TSR ni driver dentro de DOS.
 - COPY conserva la fecha original; las unidades de solo lectura rechazan cualquier escritura.
 - Las unidades están disponibles a partir del primer prompt (no dentro de AUTOEXEC.BAT).
 
+## Estructura
+
+| Proyecto | Contenido |
+|---|---|
+| `src/Emu.Core` | CPU x86 (`X86/`), buses de memoria y E/S (`Bus/`), planificador de eventos (`Timing/`) |
+| `src/Emu.Hardware` | PIC 8259 ×2, PIT 8254, DMA 8237, teclado 8042, CMOS/RTC, VGA y S3 Trio64, CGA/Tandy/Hercules, tarjetas de sonido y sintetizador SoundFont (`Audio/`), puerto de juegos, UART 16550 (`Serial/`), puerto paralelo |
+| `src/Emu.Storage` | Imágenes de disco, overlay de escritura, geometría CHS, lector FAT12/16, importación de disquetes y archivos comprimidos |
+| `src/Emu.Machine` | BIOS emulado (`Bios/`), redirector de red de DOS (`Dos/`), máquina completa, bucle en tiempo real, renderizado de texto, módem y null-modem por TCP (`Serial/`), red IPX por UDP (`Network/`), impresora a PDF (`Printing/`) |
+| `src/Emu.HostFs` | Carpetas del anfitrión vistas desde DOS (nombres 8.3, atributos, fechas) e imágenes de CD (ISO 9660 y CUE/BIN) |
+| `src/Emu.Config` | `config.json`: perfiles por versión, máquina, unidades montadas |
+| `src/Emu.App` | Interfaz WPF (`MsDosMemories.exe`) |
+| `tools/Emu.CpuTest` | Ejecuta la suite SingleStepTests contra la CPU |
+| `tools/Emu.Boot` | Arranca una imagen sin interfaz y vuelca la pantalla (diagnóstico) |
+| `tools/dos` | Fuente de las utilidades de DOS que trae el emulador (`CDPLAY.COM`) |
+| `tests/Emu.Tests` | Tests xUnit |
+
 ## Uso
 
 ```powershell
@@ -394,6 +437,11 @@ dotnet run -c Release --project src/Emu.App
 ```
 
 La configuración vive en `%APPDATA%\MsDosMemories\config.json`. La primera vez se crea a partir de `src/Emu.App/config.default.json`.
+
+**Compila siempre en Release para jugar.** En Debug la CPU emulada va unas 5 veces más despacio y el sonido se corta; con
+el depurador conectado, unas 4 veces, porque desactiva las optimizaciones aunque la compilación sea Release. En VS Code, la
+configuración «MS-DOS Memories» compila en Release: lánzala con **Ejecutar sin depurar** (Ctrl+F5). La barra de estado
+avisa cuando el emulador es una compilación Debug o tiene el depurador conectado.
 
 ### Publicar una versión
 

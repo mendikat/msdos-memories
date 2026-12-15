@@ -90,6 +90,7 @@ public partial class MainWindow : Window
         // por los menús y la barra de herramientas en vez de llegar a DOS.
         ComponentDispatcher.ThreadPreprocessMessage += PreprocessMessage;
 
+        foreach (var item in DosDownloadItems()) WinWorldMenu.Items.Add(item);
         LoadConfig();
         StartSession();
     }
@@ -190,6 +191,12 @@ public partial class MainWindow : Window
     {
         StopSession();
         ScreenMessage.Text = "";
+        WelcomePanel.Visibility = _config.Profiles.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (_config.Profiles.Count == 0)
+        {
+            RefreshStatus();
+            return;
+        }
         try
         {
             _session = create?.Invoke() ?? EmulatorSession.Start(_config, _dataDir);
@@ -1164,14 +1171,41 @@ public partial class MainWindow : Window
 
     const string WinWorldUrl = "https://winworldpc.com/product/ms-dos";
 
-    void OpenWinWorld_Click(object sender, RoutedEventArgs e)
+    /// <summary>Versiones de MS-DOS en WinWorld (nombre y página). Sin versión, la página es la de MS-DOS 1.x.</summary>
+    static readonly (string Name, string Page)[] DosDownloads =
+    [
+        ("MS-DOS 6.22 (recomendada)", "622"),
+        ("MS-DOS 6.21", "621"),
+        ("MS-DOS 6.20", "620"),
+        ("MS-DOS 6.0", "6x"),
+        ("MS-DOS 5.0", "50"),
+        ("MS-DOS 4.0x", "4x"),
+        ("MS-DOS 3.31", "331"),
+    ];
+
+    IEnumerable<MenuItem> DosDownloadItems() => DosDownloads.Select(d =>
+    {
+        var item = new MenuItem { Header = d.Name };
+        item.Click += (_, _) => OpenWinWorld($"{WinWorldUrl}/{d.Page}");
+        return item;
+    });
+
+    /// <summary>El botón de la bienvenida despliega las versiones debajo de él.</summary>
+    void WelcomeDownload_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = (UIElement)sender, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        foreach (var item in DosDownloadItems()) menu.Items.Add(item);
+        menu.IsOpen = true;
+    }
+
+    void OpenWinWorld(string url)
     {
         MessageDialog.Show(this,
             "Se abre WinWorld en el navegador. Elige la versión y el idioma, y descarga la variante de disquetes de " +
             "3,5\" (1,44 MB). Después usa «Importar disquetes de MS-DOS...» con el .7z descargado: se crea una versión " +
             "con esos disquetes y un disco duro nuevo, y arranca la instalación.",
             "Descargar MS-DOS", MessageBoxButton.OK, MessageBoxImage.Information);
-        Process.Start(new ProcessStartInfo(WinWorldUrl) { UseShellExecute = true });
+        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
     }
 
     /// <summary>
@@ -1627,7 +1661,11 @@ public partial class MainWindow : Window
 
     void CtrlAltDel_Click(object sender, RoutedEventArgs e) => _session?.CtrlAltDel();
 
-    void ColdReset_Click(object sender, RoutedEventArgs e) => _session?.ColdReset();
+    /// <summary>
+    /// Reiniciar es apagar y encender: se vuelve a crear la máquina y a preparar los discos (fin de la instalación,
+    /// 4DOS, LASTDRIVE, SET BLASTER...). Un reinicio en frío dentro de la misma máquina no hacía nada de eso y confundía.
+    /// </summary>
+    void Restart_Click(object sender, RoutedEventArgs e) => StartSession();
 
     /// <summary>Pausa o reanuda la máquina (menú Máquina y botón de la barra).</summary>
     void PauseToggle_Click(object sender, RoutedEventArgs e)
@@ -1798,6 +1836,7 @@ public partial class MainWindow : Window
               + (redirector is { Installed: false } ? " (esperando a DOS)" : "");
 
         var problems = ConfigStore.Validate(_config).ToList();
+        if (_config.Profiles.Count == 0) problems.Insert(0, "Sin MS-DOS: Archivo → Importar disquetes de MS-DOS");
         if (_session?.Warning is { } warning) problems.Insert(0, warning);
         if (redirector?.Problem is { } problem) problems.Insert(0, problem);
         ValidationStatus.Text = problems.Count == 0 ? "Configuración correcta" : problems[0];
