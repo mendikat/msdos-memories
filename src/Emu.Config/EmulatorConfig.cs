@@ -73,11 +73,11 @@ public sealed class DosProfile
 
 public sealed class MachineConfig
 {
-    public CpuModel Cpu { get; set; } = CpuModel.I80386;
+    public CpuModel Cpu { get; set; } = CpuModel.I80486;
     public int MemoryMB { get; set; } = 32;
 
     /// <summary>Instrucciones por milisegundo (equivalente a "cycles" de DOSBox).</summary>
-    public int CyclesPerMs { get; set; } = 10_000;
+    public int CyclesPerMs { get; set; } = 30_000;
 
     /// <summary>
     /// Usar 4DOS como intérprete de órdenes (completado con Tab, historial, alias). Se instala en C:\4DOS y se

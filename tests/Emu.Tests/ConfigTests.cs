@@ -23,9 +23,9 @@ public class ConfigTests
         var json = ConfigStore.Serialize(Sample());
         var back = ConfigStore.Deserialize(json);
 
-        Assert.Contains("\"I80386\"", json); // enums como texto legible
+        Assert.Contains("\"I80486\"", json); // enums como texto legible
         Assert.Equal("MS-DOS 6.22", back.Active!.DisplayName);
-        Assert.Equal(CpuModel.I80386, back.Machine.Cpu);
+        Assert.Equal(CpuModel.I80486, back.Machine.Cpu);
         Assert.Equal(DiskWriteMode.Overlay, back.WriteMode);
         Assert.Equal(['P', 'R'], back.Mounts.Select(m => m.Letter));
         Assert.True(back.Mounts[1].ReadOnly);
@@ -134,6 +134,9 @@ public class ConfigTests
         var config = ConfigStore.Load(path);
         Assert.Empty(config.Profiles); // MS-DOS no viene con el emulador: cada uno importa el suyo
         Assert.Empty(config.Mounts);
+        // Un 486DX con coprocesador: los juegos con DOS/4G suelen usar instrucciones del 486 (en un 386 fallan con la excepción 6)
+        Assert.Equal(CpuModel.I80486, config.Machine.Cpu);
+        Assert.Equal(30_000, config.Machine.CyclesPerMs);
         Assert.Empty(ConfigStore.Validate(config)); // sin versiones no es un error: la pantalla explica qué hacer
     }
 

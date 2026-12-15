@@ -1,7 +1,7 @@
 {
   "activeProfile": "",
   "profiles": {},
-  "machine": { "cpu": "I80386", "memoryMB": 32, "cyclesPerMs": 10000 },
+  "machine": { "cpu": "I80486", "memoryMB": 32, "cyclesPerMs": 30000 },
   "writeMode": "Overlay",
   "mounts": []
 }
