@@ -11,44 +11,92 @@ namespace Emu.Storage;
 /// </summary>
 public static class InstallSourceReader
 {
-    /// <summary>Lee todo. Si un nombre se repite en varios discos se queda el último (en orden natural: Disk1, Disk2...).</summary>
-    public static Dictionary<string, byte[]> Read(IReadOnlyList<string> sources)
+    /// <summary>
+    /// Lee todo. Si un nombre se repite en varios discos se queda el último (en orden natural: Disk1, Disk2...).
+    /// <paramref name="progress"/> recibe cada fichero leído y la fracción hecha (0 a 1), desde el mismo hilo.
+    /// </summary>
+    public static Dictionary<string, byte[]> Read(IReadOnlyList<string> sources, Action<string, double>? progress = null)
     {
         var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-        foreach (string source in sources)
+        for (int i = 0; i < sources.Count; i++)
         {
+            string source = sources[i];
+            // Cada fuente es una parte igual de la barra; dentro, lo que diga su lectura
+            void Report(string name, double part) => progress?.Invoke(name, (i + Math.Clamp(part, 0, 1)) / sources.Count);
             if (Directory.Exists(source))
             {
-                foreach (string f in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories).Order(Comparer<string>.Create(FloppySetImporter.NaturalCompare)))
-                    Add(files, Path.GetFileName(f), File.ReadAllBytes(f));
+                var list = Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories).Order(Comparer<string>.Create(FloppySetImporter.NaturalCompare)).ToList();
+                for (int j = 0; j < list.Count; j++)
+                {
+                    Report(Path.GetFileName(list[j]), (double)j / list.Count);
+                    Add(files, Path.GetFileName(list[j]), File.ReadAllBytes(list[j]));
+                }
             }
-            else if (FloppySetImporter.IsArchive(source)) ReadArchive(source, files);
-            else Add(files, Path.GetFileName(source), File.ReadAllBytes(source));
+            else if (FloppySetImporter.IsArchive(source)) ReadArchive(source, files, Report);
+            else
+            {
+                Report(Path.GetFileName(source), 0);
+                Add(files, Path.GetFileName(source), File.ReadAllBytes(source));
+            }
         }
         return files;
     }
 
-    static void ReadArchive(string path, Dictionary<string, byte[]> files)
+    /// <summary>
+    /// Lo descomprime todo de una pasada y después lo ordena. Abrir las entradas una a una es mucho más lento en un
+    /// 7z sólido (así es el de Windows 3.11 de WinWorld): cada una se descomprime desde el principio del bloque, y
+    /// con sus casi 500 ficheros se iba a minuto y medio en vez de un par de segundos.
+    /// </summary>
+    static void ReadArchive(string path, Dictionary<string, byte[]> files, Action<string, double> report)
     {
-        using var archive = ArchiveFactory.OpenArchive(path);
-        foreach (var entry in archive.Entries.Where(e => !e.IsDirectory && e.Key != null)
-                     .OrderBy(e => e.Key!, Comparer<string>.Create(FloppySetImporter.NaturalCompare)))
+        var entries = new List<(string Key, byte[] Data)>();
+        using (var archive = ArchiveFactory.OpenArchive(path))
         {
-            using var stream = entry.OpenEntryStream();
-            using var buffer = new MemoryStream();
-            stream.CopyTo(buffer);
-            string name = Path.GetFileName(entry.Key!.Replace('/', '\\'));
+            long total = Math.Max(1, archive.Entries.Where(e => !e.IsDirectory).Sum(e => e.Size)), done = 0;
+            void Take(SharpCompress.Common.IEntry entry, Stream stream)
+            {
+                report(Path.GetFileName(entry.Key!.Replace('/', '\\')), (double)done / total);
+                using var buffer = new MemoryStream();
+                stream.CopyTo(buffer);
+                entries.Add((entry.Key!, buffer.ToArray()));
+                done += entry.Size;
+            }
+
+            // La lectura de una pasada solo la admiten los 7z y los sólidos; en un zip cada entrada se abre sin coste
+            if (archive.IsSolid || archive.Type == SharpCompress.Common.ArchiveType.SevenZip)
+            {
+                using var reader = archive.ExtractAllEntries();
+                while (reader.MoveToNextEntry())
+                {
+                    if (reader.Entry.IsDirectory || reader.Entry.Key == null) continue;
+                    using var stream = reader.OpenEntryStream();
+                    Take(reader.Entry, stream);
+                }
+            }
+            else
+            {
+                foreach (var entry in archive.Entries.Where(e => !e.IsDirectory && e.Key != null))
+                {
+                    using var stream = entry.OpenEntryStream();
+                    Take(entry, stream);
+                }
+            }
+        }
+
+        foreach (var (key, data) in entries.OrderBy(e => e.Key, Comparer<string>.Create(FloppySetImporter.NaturalCompare)))
+        {
+            string name = Path.GetFileName(key.Replace('/', '\\'));
             if (FloppySetImporter.IsArchive(name))
             {
                 string temp = Path.Combine(Path.GetTempPath(), $"emu-{Guid.NewGuid():N}{Path.GetExtension(name)}");
                 try
                 {
-                    File.WriteAllBytes(temp, buffer.ToArray());
-                    ReadArchive(temp, files);
+                    File.WriteAllBytes(temp, data);
+                    ReadArchive(temp, files, (n, _) => report(n, 1));
                 }
                 finally { File.Delete(temp); }
             }
-            else Add(files, name, buffer.ToArray());
+            else Add(files, name, data);
         }
     }
 

@@ -71,7 +71,7 @@ public static class WindowsInstaller
     /// añade HIMEM.SYS a CONFIG.SYS si falta. Lanza <see cref="InvalidOperationException"/> si no hay programa de
     /// instalación o no cabe.
     /// </summary>
-    public static SetupStage StageSetup(IBlockDevice disk, IReadOnlyDictionary<string, byte[]> files)
+    public static SetupStage StageSetup(IBlockDevice disk, IReadOnlyDictionary<string, byte[]> files, Action<string, double>? progress = null)
     {
         var volume = FatVolume.Open(disk) ?? throw new InvalidOperationException("El disco C: no tiene un volumen FAT legible.");
         string setup = SetupPrograms.FirstOrDefault(files.ContainsKey)
@@ -88,8 +88,13 @@ public static class WindowsInstaller
                 $"No cabe en C:: hacen falta unos {needed / (1024 * 1024.0):F0} MB libres (los disquetes y Windows instalado) y hay {volume.FreeBytes / (1024 * 1024.0):F1} MB.");
 
         if (!volume.CreateDirectory(SetupDirectory)) throw new InvalidOperationException($"No se pudo crear C:{SetupDirectory}.");
+        long total = Math.Max(1, pending.Sum(f => (long)f.Value.Length)), done = 0;
         foreach (var (name, data) in pending)
+        {
+            progress?.Invoke(name, (double)done / total);
             if (!volume.WriteFile($@"{SetupDirectory}\{name}", data)) throw new InvalidOperationException($"No se pudo copiar {name} a C:{SetupDirectory}.");
+            done += data.Length;
+        }
 
         string? himem = EnsureHimem(volume, sourceDirectory: null);
         return new SetupStage(pending.Count, $@"C:{SetupDirectory}\{Path.GetFileNameWithoutExtension(setup)}", himem);

@@ -34,10 +34,25 @@ public static class ObjectGraph
 
     enum ComparerKind : byte { Default, Ordinal, OrdinalIgnoreCase }
 
-    /// <summary>Identificador de la compilación: los MVID de los ensamblados del emulador.</summary>
-    public static string BuildId => string.Join("-", EmulatorAssemblies()
-        .OrderBy(a => a.GetName().Name, StringComparer.Ordinal)
-        .Select(a => a.ManifestModule.ModuleVersionId.ToString("N")[..8]));
+    /// <summary>
+    /// Identificador de la compilación: los MVID de los ensamblados del emulador. Siempre los mismos, cargándolos si
+    /// hace falta: con los que hubiera cargados en ese momento cambiaba según lo que se hubiera usado antes (guardar
+    /// sin haber tocado Emu.Storage y cargar después, p. ej.) y la instantánea se rechazaba como de otra versión.
+    /// </summary>
+    public static string BuildId => _buildId.Value;
+
+    static readonly Lazy<string> _buildId = new(() => string.Join("-", BuildAssemblies
+        .Select(LoadOrNull).OfType<Assembly>()
+        .Select(a => a.ManifestModule.ModuleVersionId.ToString("N")[..8])));
+
+    /// <summary>Por orden alfabético, como se calculaba antes.</summary>
+    static readonly string[] BuildAssemblies = ["Emu.Config", "Emu.Core", "Emu.Hardware", "Emu.HostFs", "Emu.Machine", "Emu.Storage"];
+
+    static Assembly? LoadOrNull(string name)
+    {
+        try { return Assembly.Load(name); }
+        catch (Exception ex) when (ex is FileNotFoundException or FileLoadException or BadImageFormatException) { return null; }
+    }
 
     static IEnumerable<Assembly> EmulatorAssemblies() =>
         AppDomain.CurrentDomain.GetAssemblies().Where(a => IsEmulatorAssembly(a.GetName().Name));

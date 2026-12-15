@@ -1108,15 +1108,16 @@ public partial class MainWindow : Window
 
         // Vale el .7z con imágenes de disquete o con los ficheros ya sacados de los discos (así viene el de Windows 3.11 en español)
         Dictionary<string, byte[]> files;
-        Mouse.OverrideCursor = Cursors.Wait;
-        try { files = Emu.Storage.InstallSourceReader.Read(open.FileNames); }
+        try
+        {
+            files = ProgressDialog.Run(this, "Instalar Windows", "Descomprimiendo los disquetes...",
+                dialog => Emu.Storage.InstallSourceReader.Read(open.FileNames, (name, part) => dialog.Report(null, name, part)));
+        }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException)
         {
-            Mouse.OverrideCursor = null;
             MessageDialog.Show(this, $"No se pudieron leer los disquetes:\n{ex.Message}", "Instalar Windows", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
-        finally { Mouse.OverrideCursor = null; }
 
         string where = _config.WriteMode == Emu.Storage.DiskWriteMode.Overlay
             ? "Se escribe en los cambios del disco; la imagen original no se toca."
@@ -1129,17 +1130,20 @@ public partial class MainWindow : Window
         StopSession(); // el disco no puede estar abierto por la máquina mientras se escribe
         WindowsInstaller.SetupStage? result = null;
         string? error = null;
-        Mouse.OverrideCursor = Cursors.Wait;
+        var writeMode = _config.WriteMode;
+        string overlays = Path.Combine(_dataDir, "overlays");
         try
         {
-            using var disk = Emu.Storage.DiskImage.Open(image, _config.WriteMode, Path.Combine(_dataDir, "overlays"));
-            result = WindowsInstaller.StageSetup(disk, files);
+            result = ProgressDialog.Run(this, "Instalar Windows", @"Copiando los ficheros a C:\WININST...", dialog =>
+            {
+                using var disk = Emu.Storage.DiskImage.Open(image, writeMode, overlays);
+                return WindowsInstaller.StageSetup(disk, files, (name, part) => dialog.Report(null, name, part));
+            });
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             error = ex.Message;
         }
-        finally { Mouse.OverrideCursor = null; }
         StartSession();
 
         if (result is not { } stage)
