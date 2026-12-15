@@ -4,7 +4,7 @@ namespace Emu.Machine.Bios;
 public enum DacPreset { Ega, Cga, Vga256 }
 
 /// <summary>Tipo de memoria y organización de píxeles de un modo.</summary>
-public enum VideoKind { Text, Cga4, Cga2, Planar16, Linear256 }
+public enum VideoKind { Text, Cga4, Cga2, Planar16, Linear256, Tandy16, Tandy4 }
 
 /// <summary>
 /// Valores de registro de un modo de vídeo de la VGA (los de la BIOS de IBM, como los recogen las BIOS
@@ -15,7 +15,7 @@ public sealed record VgaMode(
     byte Misc, byte[] Sequencer, byte[] Crtc, byte[] Graphics, byte[] Attribute, DacPreset Dac)
 {
     public bool IsText => Kind == VideoKind.Text;
-    public uint MemoryBase => Number == 7 ? 0xB0000u : Kind is VideoKind.Text or VideoKind.Cga4 or VideoKind.Cga2 ? 0xB8000u : 0xA0000u;
+    public uint MemoryBase => Number == 7 ? 0xB0000u : Kind is VideoKind.Planar16 or VideoKind.Linear256 ? 0xA0000u : 0xB8000u;
 }
 
 public static class VgaModes
@@ -73,6 +73,14 @@ public static class VgaModes
 
     public static VgaMode? Get(int mode) => Modes.GetValueOrDefault(mode);
 
+    // Modos propios de la Tandy y la PCjr. Los registros de la VGA no se usan: la imagen sale de ClassicVideo
+    static readonly VgaMode[] TandyModes =
+    [
+        Modes[0x04] with { Number = 0x08, Kind = VideoKind.Tandy16, Columns = 20, Width = 160 },
+        Modes[0x04] with { Number = 0x09, Kind = VideoKind.Tandy16, PageSize = 0x8000 },
+        Modes[0x06] with { Number = 0x0A, Kind = VideoKind.Tandy4, PageSize = 0x8000 },
+    ];
+
     // Texto de CGA: celdas de 8×8 en 200 líneas (doble barrido: 400 en el monitor VGA)
     static readonly VgaMode[] CgaText = MakeText(8, 200, 0x63, 0xC7, 0x06, 0x07);
     // Texto de EGA con monitor de color mejorado: celdas de 8×14 en 350 líneas
@@ -109,6 +117,8 @@ public static class VgaModes
     public static bool Supports(Emu.Core.VideoAdapter adapter, int mode) => adapter switch
     {
         Emu.Core.VideoAdapter.Cga => mode <= 6,
+        Emu.Core.VideoAdapter.Tandy => mode is <= 6 or 8 or 9 or 0x0A,
+        Emu.Core.VideoAdapter.Hercules => mode == 7,
         Emu.Core.VideoAdapter.Ega => mode <= 6 || mode is 0x0D or 0x0E or 0x10,
         _ => Modes.ContainsKey(mode),
     };
@@ -117,7 +127,8 @@ public static class VgaModes
     public static VgaMode? Get(int mode, Emu.Core.VideoAdapter adapter)
     {
         if (!Supports(adapter, mode)) return null;
-        if (mode <= 3 && adapter == Emu.Core.VideoAdapter.Cga) return CgaText[mode];
+        if (mode <= 3 && adapter is Emu.Core.VideoAdapter.Cga or Emu.Core.VideoAdapter.Tandy) return CgaText[mode];
+        if (mode >= 8 && adapter == Emu.Core.VideoAdapter.Tandy) return TandyModes[mode - 8];
         if (mode <= 3 && adapter == Emu.Core.VideoAdapter.Ega) return EgaText[mode];
         return Modes.GetValueOrDefault(mode);
     }

@@ -54,6 +54,16 @@ public sealed class AudioMixer
     }
     [NonSerialized] IAudioTap? _tap;
 
+    /// <summary>
+    /// Fuente que no es de la máquina (el sintetizador MIDI): no se guarda en las instantáneas. Cambiarla en el hilo de emulación.
+    /// </summary>
+    public IStereoSoundSource? External
+    {
+        get => _external;
+        set => _external = value;
+    }
+    [NonSerialized] IStereoSoundSource? _external;
+
     /// <summary>Muestras generadas desde el encendido.</summary>
     public long SamplesRendered => _rendered;
 
@@ -79,6 +89,7 @@ public sealed class AudioMixer
             double startMs = _rendered * MsPerSample;
             foreach (var source in _mono) source.Render(center, startMs);
             foreach (var source in _stereo) source.RenderStereo(left, right, startMs);
+            _external?.RenderStereo(left, right, startMs);
             for (int i = 0; i < count; i++)
             {
                 left[i] = Math.Clamp(left[i] + center[i], -1f, 1f);

@@ -15,6 +15,12 @@ public sealed partial class PcBios
         bool xor = (color & 0x80) != 0 && CurrentKind != VideoKind.Linear256;
         var planes = _m.Vga.Planes;
 
+        void Combine(uint addr, int mask, int value)
+        {
+            byte old = Mem.Read8(addr);
+            Mem.Write8(addr, (byte)(xor ? old ^ value : old & ~mask | value));
+        }
+
         switch (CurrentKind)
         {
             case VideoKind.Cga4:
@@ -32,6 +38,20 @@ public sealed partial class PcBios
                 byte old = Mem.Read8(addr);
                 byte value = (color & 1) != 0 ? (byte)bit : (byte)0;
                 Mem.Write8(addr, xor ? (byte)(old ^ value) : (byte)((old & ~bit) | value));
+                break;
+            }
+            case VideoKind.Tandy16:
+            {
+                int shift = (x & 1) != 0 ? 0 : 4;
+                Combine(TandyAddress(x / 2, y), 0x0F << shift, (color & 0x0F) << shift);
+                break;
+            }
+            case VideoKind.Tandy4: // parejas de bytes: el primero lleva el bit 0 del color y el segundo el 1
+            {
+                int bit = 0x80 >> (x & 7);
+                uint addr = TandyAddress(x / 8 * 2, y);
+                Combine(addr, bit, (color & 1) != 0 ? bit : 0);
+                Combine(addr + 1, bit, (color & 2) != 0 ? bit : 0);
                 break;
             }
             case VideoKind.Planar16:
@@ -66,6 +86,14 @@ public sealed partial class PcBios
                 return (byte)((Mem.Read8(CgaAddress(x / 4, y)) >> ((3 - (x & 3)) * 2)) & 3);
             case VideoKind.Cga2:
                 return (byte)((Mem.Read8(CgaAddress(x / 8, y)) >> (7 - (x & 7))) & 1);
+            case VideoKind.Tandy16:
+                return (byte)(Mem.Read8(TandyAddress(x / 2, y)) >> ((x & 1) != 0 ? 0 : 4) & 0x0F);
+            case VideoKind.Tandy4:
+            {
+                uint addr = TandyAddress(x / 8 * 2, y);
+                int shift = 7 - (x & 7);
+                return (byte)(Mem.Read8(addr) >> shift & 1 | (Mem.Read8(addr + 1) >> shift & 1) << 1);
+            }
             case VideoKind.Planar16:
             {
                 int offset = y * (GraphicsWidth / 8) + x / 8, shift = 7 - (x & 7), color = 0;
@@ -84,6 +112,10 @@ public sealed partial class PcBios
 
     /// <summary>Modos CGA: las líneas pares en B8000h y las impares en BA000h, 80 bytes por línea.</summary>
     static uint CgaAddress(int byteX, int y) => 0xB8000u + (uint)((y & 1) * 0x2000 + (y >> 1) * 80 + byteX);
+
+    /// <summary>Modos de la Tandy: el 8 como los de CGA; el 9 y el 0Ah, 160 bytes por línea en cuatro bancos de 8 KB.</summary>
+    uint TandyAddress(int byteX, int y) =>
+        VideoMode == 8 ? CgaAddress(byteX, y) : 0xB8000u + (uint)((y & 3) * 0x2000 + (y >> 2) * 160 + byteX);
 
     /// <summary>Dibuja un carácter de la ROM en una celda (fondo 0; con el bit 7 del color, XOR sin fondo).</summary>
     void DrawChar(int row, int col, byte ch, byte color)
@@ -134,6 +166,15 @@ public sealed partial class PcBios
         if (bh == 0) reg = (byte)((reg & 0x20) | (bl & 0x1F));
         else reg = (byte)((reg & 0x1F) | ((bl & 1) << 5));
         SetBda8(0x66, reg);
+        if (_m.Classic is { } classic)
+        {
+            classic.ColorSelect = reg;
+            // En los modos de la Tandy no actúa ese registro: el fondo y las paletas de 4 colores van en los de paleta
+            if (CurrentKind is VideoKind.Tandy16 or VideoKind.Tandy4 && bh == 0) classic.Palette[0] = (byte)(bl & 0x0F);
+            if (CurrentKind == VideoKind.Tandy4 && bh != 0)
+                for (int i = 1; i < 4; i++) classic.Palette[i] = (byte)(i * 2 + (bl & 1));
+            return;
+        }
 
         static byte ToAttr(int c) => (byte)((c & 7) | ((c & 8) << 1));
         byte background = ToAttr(reg & 0x0F);

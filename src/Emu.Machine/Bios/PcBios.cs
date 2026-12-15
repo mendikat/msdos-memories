@@ -21,6 +21,7 @@ public sealed partial class PcBios
     const ushort Font8Offset = 0x1E00;    // 2048 bytes (los 128 superiores, en 0x2200, para INT 1Fh)
     const ushort VideoFunctionalityTable = 0x2F00; // 16 bytes
     const ushort StubArea = 0x3000;
+    const ushort TandyIdOffset = 0xC000; // fin de la zona de stubs
     const ushort FixedDiskTable = 0xE401;
     const ushort ConfigTable = 0xE6F5;
     const ushort DisketteTable = 0xEFC7;
@@ -56,6 +57,7 @@ public sealed partial class PcBios
     {
         Mem.Load(RomBase, _rom);
         Mem.SetReadOnly(RomBase, 0x10000, true);
+        if (_m.Classic != null) return; // la CGA, la Tandy y la Hercules no llevan ROM de vídeo
 
         var vgaRom = new byte[0x8000];
         vgaRom[0] = 0x55;
@@ -115,6 +117,14 @@ public sealed partial class PcBios
         Put(0xFFF0, [0xEA, 0x5B, 0xE0, 0x00, 0xF0]); // jmp F000:E05B
         Encoding.ASCII.GetBytes("11/22/26").CopyTo(_rom, 0xFFF5);
         _rom[0xFFFE] = _m.Cpu.Model >= CpuModel.I80286 ? (byte)0xFC : (byte)0xFE; // AT / XT
+
+        if (Adapter == Emu.Core.VideoAdapter.Tandy)
+        {
+            // Los juegos reconocen la Tandy 1000 por estos dos bytes (y entonces usan su vídeo y su sonido)
+            _rom[0xFFFE] = 0xFF;
+            _rom[ConfigTable + 2] = 0xFF;
+            _rom[TandyIdOffset] = 0x21;
+        }
 
         _vectors[0x19] = Canonical(0xE6F2, Stub(int19));
         _vectors[0x18] = Canonical(0xF600, Emit([.. Trap(int18), 0xFB, 0xF4, 0xEB, 0xFD])); // sti; hlt; jmp hlt
@@ -212,6 +222,7 @@ public sealed partial class PcBios
         BuildCdRom();
         BuildMouse();
         BuildVesa();
+        BuildIpx();
 
         // IRQ sin manejador: solo EOI
         _masterIrqStub = Emit([0x50, 0xB0, 0x20, 0xE6, 0x20, 0x58, 0xCF]);
@@ -246,7 +257,7 @@ public sealed partial class PcBios
         ushort at = (ushort)_cursor;
         code.CopyTo(_rom, _cursor);
         _cursor += code.Length;
-        if (_cursor > 0xE000) throw new InvalidOperationException("La zona de stubs de la ROM está llena.");
+        if (_cursor > TandyIdOffset) throw new InvalidOperationException("La zona de stubs de la ROM está llena.");
         return at;
     }
 
@@ -316,6 +327,8 @@ public sealed partial class PcBios
 
         bool warm = Bda16(0x72) == 0x1234;
         ResetNetwork();
+        ResetIpx();
+        _m.CdAudio.Stop(); // aquí y no al reiniciar la CPU: los programas en modo protegido la reinician para volver al real
         Mouse.Installed = false; // hasta que un programa vuelva a llamar a INT 33h AX=0
         _handlerSeg = _handlerOff = _handlerMask = 0;
         _handlerBusy = false;
@@ -344,9 +357,10 @@ public sealed partial class PcBios
         if (_m.Parallel is { } lpt) SetBda16(0x08, lpt.BasePort);
         for (int i = 0; i < 4; i++) SetBda8(0x7C + i, 1); // tiempo de espera de los puertos serie
         for (int i = 0; i < 3; i++) SetBda8(0x78 + i, 20); // y de las impresoras
-        // disquete, coprocesador (486DX), ratón PS/2 (desde el 286: INT 15h C2h), vídeo 80x25 color, nº de puertos
+        int video = Adapter == Emu.Core.VideoAdapter.Hercules ? 0x30 : 0x20;
+        // disquete, coprocesador (486DX), ratón PS/2 (desde el 286: INT 15h C2h), vídeo 80x25 color o mono, nº de puertos
         // serie (bits 9-11), puerto de juegos (bit 12) e impresoras (bits 14-15)
-        SetBda16(0x10, (ushort)(0x0001 | (Cpu.HasFpu ? 0x0002 : 0) | (Cpu.Model >= CpuModel.I80286 ? 0x0004 : 0) | 0x0020 | ((floppies - 1) << 6)
+        SetBda16(0x10, (ushort)(0x0001 | (Cpu.HasFpu ? 0x0002 : 0) | (Cpu.Model >= CpuModel.I80286 ? 0x0004 : 0) | video | ((floppies - 1) << 6)
                                 | serial.Count << 9 | (_m.GamePort != null ? 0x1000 : 0) | parallel << 14));
         SetBda16(0x13, PcMachine.ConventionalMemoryKb);
         _typed.Clear(); // lo que quedara por teclear no sobrevive al reinicio

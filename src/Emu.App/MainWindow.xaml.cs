@@ -170,6 +170,7 @@ public partial class MainWindow : Window
         }
         RefreshVersionMenu();
         _midi.Open(_config.Sound.MidiDevice);
+        LoadSoundFont();
         ApplySound();
         ApplyFilter();
     }
@@ -201,7 +202,7 @@ public partial class MainWindow : Window
             _session.Runner.Faulted += ex => Dispatcher.BeginInvoke(() =>
                 ScreenMessage.Text = $"La emulación se ha detenido por un error:\n{ex.GetType().Name}: {ex.Message}");
             _audio.Source = _session.Machine.Mixer.Output;
-            _session.Machine.Mpu401.Output = _midi;
+            ConnectMidi();
             AttachSession();
         }
         catch (Exception ex)
@@ -253,7 +254,7 @@ public partial class MainWindow : Window
         // El cursor de Windows se oculta sobre la pantalla cuando DOS dibuja el suyo, o en modo gráfico con el ratón
         // inicializado (muchos juegos ocultan el de INT 33h y pintan su propio puntero)
         var mouse = _session.Machine.Mouse;
-        bool graphics = (_session.Machine.Vga.Graphics[6] & 1) != 0;
+        bool graphics = _session.Machine.IsGraphicsMode;
         // Con un controlador PS/2 del BIOS (Windows 3.x) el puntero lo dibuja el propio programa
         bool hide = mouse.Visible || (mouse.Installed && graphics) || _session.Machine.Bios.Ps2MouseActive;
         var cursor = hide ? System.Windows.Input.Cursors.None : null;
@@ -534,7 +535,7 @@ public partial class MainWindow : Window
         SoundMenu.Items.Add(adlib);
 
         // MIDI: la interfaz MPU-401 y el sintetizador de Windows por el que suena
-        string device = sound.MidiDevice ?? "sintetizador de Windows";
+        string device = sound.UseSoundFont && _soundFont != null ? Path.GetFileName(sound.SoundFont!) : sound.MidiDevice ?? "sintetizador de Windows";
         var midi = new MenuItem
         {
             Header = "_MIDI: " + (sound.Mpu401 ? $"MPU-401 → {Literal(device)}" : "sin MPU-401"),
@@ -545,10 +546,18 @@ public partial class MainWindow : Window
         midi.Items.Add(mpu);
         midi.Items.Add(new Separator());
         midi.Items.Add(new MenuItem { Header = "Salida (se cambia al momento):", IsEnabled = false });
-        AddChoice(midi, "Sintetizador de Windows (asignador MIDI)", sound.MidiDevice is null, () => SetMidiDevice(null));
+        if (sound.SoundFont is { } font)
+            AddChoice(midi, $"SoundFont: {Literal(Path.GetFileName(font))}", sound.UseSoundFont, () => SetSoundFont(font));
+        var chooseFont = new MenuItem { Header = "_Elegir una SoundFont (.sf2)...", Icon = Glyph("\uE8E5", "IconGreen") };
+        chooseFont.Click += (_, _) => ChooseSoundFont();
+        midi.Items.Add(chooseFont);
+        midi.Items.Add(new Separator());
+        AddChoice(midi, "Sintetizador de Windows (asignador MIDI)", !sound.UseSoundFont && sound.MidiDevice is null, () => SetMidiDevice(null));
         foreach (string name in MidiOutput.Devices())
-            AddChoice(midi, name, sound.MidiDevice == name, () => SetMidiDevice(name));
+            AddChoice(midi, name, !sound.UseSoundFont && sound.MidiDevice == name, () => SetMidiDevice(name));
         SoundMenu.Items.Add(midi);
+        if (_soundFontError is { } fontError)
+            SoundMenu.Items.Add(new MenuItem { Header = Literal(fontError), IsEnabled = false, Icon = Glyph("\uE7BA", "IconYellow") });
         if (_midi.Error is { } midiError)
             SoundMenu.Items.Add(new MenuItem { Header = Literal(midiError), IsEnabled = false, Icon = Glyph("", "IconYellow") });
 
@@ -584,8 +593,11 @@ public partial class MainWindow : Window
     void SetMidiDevice(string? name)
     {
         _config.Sound.MidiDevice = name;
+        _config.Sound.UseSoundFont = false;
         ConfigStore.Save(_config, _configPath);
         _midi.Open(name);
+        LoadSoundFont();
+        ConnectMidi();
     }
 
     void MuteToggle_Click(object sender, RoutedEventArgs e)
@@ -799,6 +811,8 @@ public partial class MainWindow : Window
         [VideoAdapter.Vga] = "VGA: 320 × 200 en 256 colores y 640 × 480 en 16",
         [VideoAdapter.Ega] = "EGA: 640 × 350 en 16 colores, texto de 8 × 14",
         [VideoAdapter.Cga] = "CGA: 320 × 200 en 4 colores, texto de 8 × 8",
+        [VideoAdapter.Tandy] = "Tandy 1000: 320 × 200 en 16 colores y sonido de 3 voces (también PCjr)",
+        [VideoAdapter.Hercules] = "Hercules: monocroma, texto y gráficos de 720 × 348",
     };
 
     /// <summary>Combinaciones de fondo y texto (null = el color original de DOS).</summary>
@@ -1387,7 +1401,7 @@ public partial class MainWindow : Window
         };
         if (cd.Enabled)
         {
-            var insert = new MenuItem { Header = "_Insertar una imagen ISO...", Icon = Glyph("", "IconGreen"), IsEnabled = _session?.CdDrive != null };
+            var insert = new MenuItem { Header = "_Insertar una imagen (ISO o CUE/BIN)...", Icon = Glyph("", "IconGreen"), IsEnabled = _session?.CdDrive != null };
             insert.Click += (_, _) => InsertCdDialog();
             var eject = new MenuItem { Header = "_Expulsar", Icon = Glyph("", "IconRed"), IsEnabled = _session?.CdDrive != null && cd.Image != null };
             eject.Click += (_, _) => InsertCd(null);
@@ -1416,8 +1430,8 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Insertar un CD (imagen ISO)",
-            Filter = "Imágenes de CD (*.iso;*.bin)|*.iso;*.bin|Todos (*.*)|*.*",
+            Title = "Insertar un CD (imagen ISO o CUE/BIN)",
+            Filter = "Imágenes de CD (*.iso;*.cue;*.bin)|*.iso;*.cue;*.bin|Todos (*.*)|*.*",
         };
         if (_config.CdRom.Image is { } last && Path.GetDirectoryName(last) is { } folder && Directory.Exists(folder))
             dialog.InitialDirectory = folder;

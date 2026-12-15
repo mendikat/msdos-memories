@@ -9,8 +9,9 @@ namespace Emu.Tests;
 /// <summary>Máquina completa: arranque de las imágenes reales y comportamiento del BIOS.</summary>
 public class MachineTests
 {
-    static PcMachine Boot(string image, CpuModel cpu = CpuModel.I80186, string? configSys = null,
-        string? autoexec = null, IReadOnlyList<Emu.HostFs.HostDrive>? hostDrives = null, bool fourDos = false, bool lastDriveZ = false)
+    internal static PcMachine Boot(string image, CpuModel cpu = CpuModel.I80186, string? configSys = null,
+        string? autoexec = null, IReadOnlyList<Emu.HostFs.HostDrive>? hostDrives = null, bool fourDos = false, bool lastDriveZ = false,
+        Emu.Core.VideoAdapter video = Emu.Core.VideoAdapter.Svga, Emu.Machine.Network.IpxOptions? ipx = null)
     {
         var hd = DiskImage.Open(TestImages.Path(image), DiskWriteMode.Discard);
         if (fourDos) Emu.Machine.Dos.FourDosInstaller.Apply(hd, FourDosSource, enabled: true);
@@ -25,7 +26,7 @@ public class MachineTests
         var fonts = FontSet.Load([hd], cacheDir: null);
         return new PcMachine(new MachineOptions
         {
-            Cpu = cpu, CyclesPerMs = 5_000, HardDisk = hd, Fonts = fonts, HostDrives = hostDrives ?? [],
+            Cpu = cpu, CyclesPerMs = 5_000, HardDisk = hd, Fonts = fonts, HostDrives = hostDrives ?? [], Video = video, Ipx = ipx,
         });
     }
 
@@ -147,6 +148,58 @@ public class MachineTests
     }
 
     [SkippableImageFact("hd622.img")]
+    public void CdPlay_IsInstalledInDos_OnlyOnce()
+    {
+        using var hd = DiskImage.Open(TestImages.Path("hd622.img"), DiskWriteMode.Discard);
+        Assert.Equal(@"C:\DOS\CDPLAY.COM", Emu.Machine.Dos.DosTools.InstallCdPlay(hd));
+        Assert.Null(Emu.Machine.Dos.DosTools.InstallCdPlay(hd)); // ya está igual
+        Assert.Equal(Emu.Machine.Dos.DosTools.CdPlay, Emu.Storage.Fat.FatVolume.Open(hd)!.ReadFile(@"\DOS\CDPLAY.COM"));
+    }
+
+    /// <summary>CDPLAY.COM en DOS de verdad: toca desde una pista, para, y avisa de pistas que no hay.</summary>
+    [SkippableImageFact("hd622.img")]
+    public void CdPlay_PlaysTheAudioTracks()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "emu-cdplay-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(dir, "CDPLAY.COM"), Emu.Machine.Dos.DosTools.CdPlay);
+            string disc = Path.Combine(dir, "disco");
+            Directory.CreateDirectory(disc);
+            File.WriteAllBytes(Path.Combine(disc, "musica.bin"), new byte[600 * 2352]);
+            File.WriteAllText(Path.Combine(disc, "musica.cue"),
+                "FILE musica.bin BINARY\nTRACK 01 AUDIO\nINDEX 01 00:00:00\nTRACK 02 AUDIO\nINDEX 01 00:04:00\n");
+            var tools = new Emu.HostFs.HostDrive('E', dir, readOnly: true);
+            var cd = Emu.HostFs.HostDrive.CdRom('R', Emu.HostFs.Iso9660Image.Open(Path.Combine(disc, "musica.cue")));
+            using var m = Boot("hd622.img", CpuModel.I80386, autoexec: "@ECHO OFF\r\nPROMPT $p$g\r\n", hostDrives: [tools, cd]);
+            Assert.True(RunUntil(m, @"C:\>", 40), Screen(m));
+            RunSeconds(m, 2);
+
+            TypeLines(m, "e:cdplay 2");
+            Assert.True(RunUntil(m, "Tocando el CD", 10), Screen(m));
+            Assert.True(m.CdAudio.IsPlaying);
+            Assert.InRange(m.CdAudio.Position, 300u, 600u); // la pista 2 empieza en 00:04:00 = sector 300
+
+            TypeLines(m, "e:cdplay s");
+            Assert.True(RunUntil(m, "CD parado", 10), Screen(m));
+            Assert.False(m.CdAudio.IsPlaying);
+
+            TypeLines(m, "e:cdplay 9", "e:cdplay x");
+            Assert.True(RunUntil(m, "no est", 10), Screen(m));
+            Assert.True(RunUntil(m, "CDPLAY S", 10), Screen(m));
+
+            TypeLines(m, "cls", "e:cdplay");
+            Assert.True(RunUntil(m, "Tocando el CD", 10), Screen(m));
+            Assert.InRange(m.CdAudio.Position, 0u, 300u);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [SkippableImageFact("hd622.img")]
     public void HostFolder_IsUsableAsDriveP()
     {
         string dir = Path.Combine(Path.GetTempPath(), "emu-p-" + Guid.NewGuid().ToString("N"));
@@ -252,7 +305,7 @@ public class MachineTests
     }
 
     /// <summary>Ejecuta hasta que la pantalla contiene <paramref name="text"/> o pasa el tiempo máximo emulado.</summary>
-    static bool RunUntil(PcMachine m, string text, double maxSeconds, int minOccurrences = 1)
+    internal static bool RunUntil(PcMachine m, string text, double maxSeconds, int minOccurrences = 1)
     {
         for (int s = 0; s < maxSeconds; s++)
         {

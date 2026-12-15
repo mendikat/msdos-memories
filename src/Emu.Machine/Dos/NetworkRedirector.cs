@@ -62,6 +62,7 @@ public sealed class NetworkRedirector
     /// <summary>Cambia el disco de un CD-ROM: los ficheros abiertos en él se cierran (como al sacar el disco).</summary>
     public void ChangeMedia(HostDrive drive, Iso9660Image? image)
     {
+        _m.CdAudio.Stop();
         foreach (var (handle, file) in _files.Where(f => f.Value.Drive == drive).ToList())
         {
             file.Stream.Dispose();
@@ -130,9 +131,9 @@ public sealed class NetworkRedirector
     /// Devuelve true cuando hay que enganchar INT 2Fh: solo con el intérprete de órdenes ya en marcha,
     /// porque con DOS=HIGH el núcleo reescribe los vectores 20h-2Fh al pasar a la HMA al final de SYSINIT.
     /// </summary>
-    public bool Poll()
+    public bool Poll(bool evenWithoutDrives = false)
     {
-        if (_drives.Count == 0) return false;
+        if (_drives.Count == 0 && !evenWithoutDrives) return false;
         if (_dos is null || !IsValid(_dos))
         {
             _dos = DosStructures.Find(R8);

@@ -352,6 +352,8 @@ public sealed partial class PcBios
     /// <summary>Tamaño de la pantalla virtual del controlador según el modo de vídeo.</summary>
     (int Width, int Height) VirtualScreen() => _m.Vga.Svga is { } svga ? (svga.Width, svga.Height) : VideoMode switch
     {
+        // Con la Hercules en gráficos el programa pone en 40:49 el modo 6 (página 0) o 5 (página 1) antes de iniciar el ratón
+        _ when Adapter == Emu.Core.VideoAdapter.Hercules && _m.IsGraphicsMode => (720, 348),
         0x04 or 0x05 or 0x06 or 0x0D or 0x0E or 0x13 => (640, 200),
         0x0F or 0x10 => (640, 350),
         0x11 or 0x12 => (640, 480),

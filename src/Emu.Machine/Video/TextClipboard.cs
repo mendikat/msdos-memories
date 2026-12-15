@@ -46,7 +46,7 @@ public static class TextClipboard
     /// <summary>Columnas y filas del modo de texto actual (null en modo gráfico).</summary>
     public static (int Columns, int Rows)? TextSize(PcMachine machine)
     {
-        if ((machine.Vga.Graphics[6] & 1) != 0) return null;
+        if (machine.IsGraphicsMode) return null;
         var mem = machine.Memory;
         return (Math.Clamp((int)mem.Read16(0x44A), 1, 132), Math.Clamp(mem.Read8(0x484) + 1, 1, 60));
     }

@@ -9,4 +9,8 @@
     <ProjectReference Include="..\Emu.Storage\Emu.Storage.csproj" />
     <ProjectReference Include="..\Emu.HostFs\Emu.HostFs.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Reproductor de CD de audio para DOS (fuente: tools/dos/cdplay.js) -->
+    <EmbeddedResource Include="Dos\CDPLAY.COM" LogicalName="Emu.Machine.Dos.CDPLAY.COM" />
+  </ItemGroup>
 </Project>

@@ -1,0 +1,42 @@
+<Window x:Class="Emu.App.Dialogs.NetworkDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Red IPX"
+        SizeToContent="WidthAndHeight" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="24,20,24,20" Width="500">
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE968;" FontSize="20" Margin="0,0,10,0" Foreground="{StaticResource IconCyan}" />
+                <TextBlock Text="Partidas en red (IPX)" FontSize="16" FontWeight="SemiBold" />
+            </StackPanel>
+
+            <RadioButton x:Name="OffRadio" GroupName="Mode" Content="Sin red" Margin="0,0,0,6" Checked="Mode_Changed" />
+            <RadioButton x:Name="HostRadio" GroupName="Mode" Content="Abrir una partida en este equipo" Margin="0,0,0,6" Checked="Mode_Changed" />
+            <TextBlock x:Name="AddressText" TextWrapping="Wrap" Foreground="{StaticResource MutedText}" Margin="26,0,0,8" />
+            <RadioButton x:Name="JoinRadio" GroupName="Mode" Content="Unirse a la partida de otro equipo" Margin="0,0,0,6" Checked="Mode_Changed" />
+            <TextBox x:Name="HostBox" Width="260" HorizontalAlignment="Left" Margin="26,2,0,8" ToolTip="Nombre o dirección IP del equipo que ha abierto la partida" />
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <TextBlock Text="Puerto UDP" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <TextBox x:Name="PortBox" Width="80" />
+            </StackPanel>
+
+            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedText}" Margin="0,14,0,0"
+                       Text="Uno de los equipos abre la partida y los demás se unen a él; después, en el juego se elige la red IPX. No hay que cargar ningún controlador en DOS. También vale un DOSBox: IPXNET CONNECT para unirse a esta partida, o IPXNET STARTSERVER para abrirla él. Abrirla puede hacer que el firewall de Windows pida permiso. El cambio se aplica al reiniciar la máquina." />
+            <TextBlock x:Name="ErrorText" Foreground="{StaticResource IconRed}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" />
+        </StackPanel>
+
+        <Border Grid.Row="1" Background="{StaticResource PanelBackground}" BorderBrush="{StaticResource PanelBorder}"
+                BorderThickness="0,1,0,0" Padding="16,10">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Aceptar" MinWidth="90" IsDefault="True" Click="Ok_Click" Margin="0,0,8,0" />
+                <Button Content="Cancelar" MinWidth="90" IsCancel="True" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

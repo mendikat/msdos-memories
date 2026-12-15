@@ -8,6 +8,7 @@ using Emu.Machine.Input;
 using Emu.Machine.Bios;
 using Emu.Hardware.Serial;
 using Emu.Machine.Dos;
+using Emu.Machine.Network;
 using Emu.Machine.Printing;
 using Emu.Machine.Serial;
 using Emu.Machine.Video;
@@ -73,6 +74,9 @@ public sealed class MachineOptions
     /// <summary>Carpeta y formato de lo que se imprime por LPT1.</summary>
     public string PrintFolder { get; init; } = Path.Combine(Path.GetTempPath(), "MsDosMemories", "impresiones");
     public PrintFormat PrintFormat { get; init; } = PrintFormat.Pdf;
+
+    /// <summary>Red IPX por UDP (null: no hay).</summary>
+    public IpxOptions? Ipx { get; init; }
 }
 
 /// <summary>Qué hay en un puerto serie.</summary>
@@ -164,10 +168,21 @@ public sealed class PcMachine : IDisposable
         Cmos = new CmosRtc(ConventionalMemoryKb, ExtendedMemoryKb, floppyTypes: 0x40, hardDiskType: 0x00);
         Cmos.RegisterPorts(Io);
         Vga = new VgaDevice(() => Scheduler.NowMs);
-        Vga.RegisterPorts(Io);
-        Memory.Map(0xA0000, 0x10000, Vga); // memoria planar de la VGA (B0000h-BFFFFh sigue siendo RAM: texto y CGA)
-        // En EGA/VGA, B0000h-BFFFFh solo responde donde lo pone el mapa de memoria (GC6); la CGA no tiene ese registro
-        if (options.Video != Emu.Core.VideoAdapter.Cga) Memory.Map(0xB0000, 0x10000, new VgaTextWindow(Vga, Memory.Ram));
+        if (ClassicVideo.IsClassic(options.Video))
+        {
+            // CGA, Tandy y Hercules: no hay puertos ni memoria de VGA ni ROM de vídeo; B0000h-BFFFFh es RAM
+            Classic = new ClassicVideo(options.Video, Vga, Memory, () => Scheduler.NowMs);
+            Classic.RegisterPorts(Io);
+            Classic.Map(Memory);
+            Memory.Map(0xC0000, 0x8000, OpenBus.Instance);
+        }
+        else
+        {
+            Vga.RegisterPorts(Io);
+            Memory.Map(0xA0000, 0x10000, Vga); // memoria planar
+            // B0000h-BFFFFh (texto y CGA) solo responde donde lo pone el mapa de memoria (GC6)
+            Memory.Map(0xB0000, 0x10000, new VgaTextWindow(Vga, Memory.Ram));
+        }
         if (options.Video == Emu.Core.VideoAdapter.S3Trio64 && addressBits == 32)
         {
             S3 = new S3Trio64(Vga, Memory);
@@ -180,6 +195,13 @@ public sealed class PcMachine : IDisposable
         Mixer.Add(Pit);
         Dma = new Dma8237(Memory);
         Dma.RegisterPorts(Io);
+        if (options.Video == Emu.Core.VideoAdapter.Tandy)
+        {
+            // Después del DMA: ocupa parte de los puertos del segundo controlador, que la Tandy no tiene
+            TandySound = new Sn76489(Mixer.Sync);
+            TandySound.RegisterPorts(Io);
+            Mixer.Add(TandySound);
+        }
         // El chip FM es un OPL3 en la Sound Blaster Pro 2 y la 16, y un OPL2 en la AdLib y la Sound Blaster 2.0
         bool opl3 = options.SoundBlaster && options.BlasterModel != Emu.Core.SoundBlasterModel.Sb2;
         Opl = new Opl3(() => Scheduler.NowMs, Mixer.Sync, opl3);
@@ -206,7 +228,9 @@ public sealed class PcMachine : IDisposable
             Gus.RegisterPorts(Io);
             Mixer.Add(Gus);
         }
-        Mpu401 = new Mpu401();
+        CdAudio = new CdAudioPlayer(this);
+        Mixer.Add(CdAudio);
+        Mpu401 = new Mpu401 { BeforeOutput = Mixer.Sync };
         if (options.Mpu401) Mpu401.RegisterPorts(Io);
 
         // Puertos: juegos, serie y paralelo
@@ -232,10 +256,12 @@ public sealed class PcMachine : IDisposable
 
         Cpu = new Cpu(options.Cpu, Memory, Io) { InterruptSource = Pic };
         Redirector = new NetworkRedirector(this, options.HostDrives); // siempre: las unidades se pueden montar en caliente
+        if (options.Ipx != null) Ipx = new IpxLink(options.Ipx);
         Bios = new PcBios(this, options.Fonts);
         Cpu.CallbackHandler = Bios.Dispatch;
         Bios.Install();
         Bios.StartMousePolling();
+        if (Ipx != null) Bios.StartIpxPolling();
 
         Keyboard.Start();
         Cpu.Reset();
@@ -252,6 +278,15 @@ public sealed class PcMachine : IDisposable
     public CmosRtc Cmos { get; }
     public VgaDevice Vga { get; }
 
+    /// <summary>Registros de la CGA, la Tandy o la Hercules (null con las demás tarjetas).</summary>
+    public ClassicVideo? Classic { get; }
+
+    /// <summary>La pantalla está en un modo gráfico (no de texto).</summary>
+    public bool IsGraphicsMode => Classic?.IsGraphics ?? (Vga.Graphics[6] & 1) != 0;
+
+    /// <summary>Sonido de tres voces de la Tandy (solo con esa tarjeta de vídeo).</summary>
+    public Sn76489? TandySound { get; }
+
     /// <summary>Extensiones S3 Trio64 de la VGA (solo con esa tarjeta y una CPU 386 o superior).</summary>
     public S3Trio64? S3 { get; }
     public AudioMixer Mixer { get; }
@@ -259,6 +294,9 @@ public sealed class PcMachine : IDisposable
     public Opl3 Opl { get; }
     public SoundBlaster? SoundBlaster { get; }
     public GravisUltrasound? Gus { get; }
+
+    /// <summary>Música de las pistas de audio del CD-ROM.</summary>
+    public CdAudioPlayer CdAudio { get; }
 
     /// <summary>Interfaz MIDI MPU-401 en 330h (modo UART); la música sale por <see cref="Mpu401.Output"/>.</summary>
     public Mpu401 Mpu401 { get; }
@@ -275,6 +313,9 @@ public sealed class PcMachine : IDisposable
 
     /// <summary>Cola de la impresora de LPT1 (null si no hay impresora).</summary>
     public PrinterSpool? Printer { get; }
+
+    /// <summary>Tarjeta de red IPX (null si no hay).</summary>
+    public IpxLink? Ipx { get; }
 
     Uart16550? CreateSerial(SerialOptions options, ushort port, int irq)
     {
@@ -382,6 +423,7 @@ public sealed class PcMachine : IDisposable
     public void Dispose()
     {
         foreach (var uart in SerialPorts) (uart?.Peer as IDisposable)?.Dispose();
+        Ipx?.Dispose();
         Printer?.Flush(); // lo que quedara por imprimir no se pierde al apagar
         Redirector?.Reset();
         foreach (var cd in Redirector?.CdRomDrives ?? []) cd.SetImage(null); // cierra la ISO

@@ -102,6 +102,35 @@ public sealed class PortsConfig
         Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "MS-DOS Memories", "Impresiones");
 }
 
+/// <summary>Red IPX de la máquina.</summary>
+public enum NetworkMode
+{
+    Off,
+    /// <summary>La partida se abre en este equipo (con el servidor).</summary>
+    Host,
+    /// <summary>Se une a la de <see cref="NetworkConfig.Host"/>.</summary>
+    Join,
+}
+
+/// <summary>Partidas en red: IPX sobre UDP, compatible con IPXNET de DOSBox.</summary>
+public sealed class NetworkConfig
+{
+    public NetworkMode Mode { get; set; } = NetworkMode.Off;
+
+    /// <summary>Equipo que ha abierto la partida (nombre o IP).</summary>
+    public string? Host { get; set; }
+
+    /// <summary>Puerto UDP del servidor (213 es el de DOSBox).</summary>
+    public int Port { get; set; } = 213;
+
+    public override string ToString() => Mode switch
+    {
+        NetworkMode.Host => $"partida en este equipo, puerto {Port}",
+        NetworkMode.Join => $"unido a {Host}:{Port}",
+        _ => "sin red",
+    };
+}
+
 /// <summary>Cómo se escala la imagen de la pantalla emulada.</summary>
 public enum ScreenFilter
 {

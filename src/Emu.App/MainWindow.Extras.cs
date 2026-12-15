@@ -634,6 +634,23 @@ public partial class MainWindow
         }
         PortsMenu.Items.Add(lpt);
         PortsMenu.Items.Add(new Separator());
+
+        // Red IPX: lo configurado y, con la máquina en marcha, cómo va la conexión
+        var network = _config.Network;
+        var ipx = new MenuItem
+        {
+            Header = Literal($"Red IPX: {network}") + "...",
+            Icon = Glyph("\uE968", network.Mode == NetworkMode.Off ? "IconGray" : "IconCyan"),
+        };
+        ipx.Click += (_, _) =>
+        {
+            var dialog = new NetworkDialog(network) { Owner = this };
+            if (dialog.ShowDialog() == true) ChangeHardware(() => _config.Network = dialog.Result);
+        };
+        PortsMenu.Items.Add(ipx);
+        if (_session?.Machine.Ipx is { } link)
+            PortsMenu.Items.Add(new MenuItem { Header = Literal("Ahora: " + link.Status), IsEnabled = false, Icon = Glyph("\uE946", link.Error != null ? "IconYellow" : "IconGray") });
+        PortsMenu.Items.Add(new Separator());
         PortsMenu.Items.Add(new MenuItem { Header = "Los cambios de hardware se aplican al reiniciar la máquina", IsEnabled = false });
     }
 

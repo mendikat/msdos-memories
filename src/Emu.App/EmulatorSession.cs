@@ -124,6 +124,22 @@ sealed class EmulatorSession : IDisposable
             cpu = CpuModel.I80486;
         }
 
+        // La Tandy tiene su sonido en los puertos del DMA de 16 bits: una SB16 no podría usarlo
+        var blasterModel = config.Sound.BlasterModel;
+        if (config.Display.Adapter == Emu.Core.VideoAdapter.Tandy && blasterModel == Emu.Core.SoundBlasterModel.Sb16)
+        {
+            blasterModel = Emu.Core.SoundBlasterModel.SbPro2;
+            if (config.Sound.SoundBlaster) warning ??= "Con la Tandy no hay DMA de 16 bits: la Sound Blaster 16 funciona como una Pro 2.";
+        }
+
+        // Los puertos del canal 5 son los del sonido de la Tandy: la Gravis Ultrasound pasa a uno de 8 bits
+        int gusDma = config.Sound.GusDma;
+        if (config.Display.Adapter == Emu.Core.VideoAdapter.Tandy && gusDma == 5)
+        {
+            gusDma = config.Sound.SoundBlaster && config.Sound.BlasterDma == 3 ? 1 : 3;
+            if (config.Sound.Gus) warning ??= $"Con la Tandy no hay DMA 5: la Gravis Ultrasound usa el {gusDma}.";
+        }
+
         IBlockDevice? hd = null, fd = null;
         string? floppyPath = null;
         bool installationFinished = false;
@@ -197,12 +213,17 @@ sealed class EmulatorSession : IDisposable
                     warning ??= ex.Message;
                     use4Dos = false;
                 }
+                if (config.CdRom.Enabled)
+                {
+                    try { DosTools.InstallCdPlay(hd); } // CDPLAY.COM, para oír CD de audio sin un programa aparte
+                    catch (IOException ex) { warning ??= ex.Message; }
+                }
                 try
                 {
                     AutoexecPatcher.RemoveDoskey(hd); // la cargaban versiones anteriores; 4DOS ya tiene historial
                     var sound = config.Sound;
-                    AutoexecPatcher.SetBlaster(hd, sound.SoundBlaster ? AutoexecPatcher.BlasterLine(sound.BlasterPort, sound.BlasterIrq, sound.BlasterDma, sound.BlasterModel, sound.BlasterHighDma, sound.Mpu401) : null);
-                    AutoexecPatcher.SetUltrasnd(hd, sound.Gus ? AutoexecPatcher.UltrasndLine(sound.GusPort, sound.GusIrq, sound.GusDma) : null);
+                    AutoexecPatcher.SetBlaster(hd, sound.SoundBlaster ? AutoexecPatcher.BlasterLine(sound.BlasterPort, sound.BlasterIrq, sound.BlasterDma, blasterModel, sound.BlasterHighDma, sound.Mpu401) : null);
+                    AutoexecPatcher.SetUltrasnd(hd, sound.Gus ? AutoexecPatcher.UltrasndLine(sound.GusPort, sound.GusIrq, gusDma) : null);
                 }
                 catch (IOException ex) { warning ??= $"No se pudo ajustar AUTOEXEC.BAT: {ex.Message}"; }
             }
@@ -221,14 +242,14 @@ sealed class EmulatorSession : IDisposable
                 BlasterPort = config.Sound.BlasterPort,
                 BlasterIrq = config.Sound.BlasterIrq,
                 BlasterDma = config.Sound.BlasterDma,
-                BlasterModel = config.Sound.BlasterModel,
+                BlasterModel = blasterModel,
                 BlasterHighDma = config.Sound.BlasterHighDma,
                 Adlib = config.Sound.Adlib,
                 Mpu401 = config.Sound.Mpu401,
                 Gus = config.Sound.Gus,
                 GusPort = config.Sound.GusPort,
                 GusIrq = config.Sound.GusIrq,
-                GusDma = config.Sound.GusDma,
+                GusDma = gusDma,
                 Video = config.Display.Adapter,
                 GamePort = config.Input.GamePort,
                 Com1 = Serial(config.Ports.Com1),
@@ -238,6 +259,12 @@ sealed class EmulatorSession : IDisposable
                     ParallelMode.Printer => Emu.Hardware.ParallelDevice.Printer,
                     ParallelMode.Covox => Emu.Hardware.ParallelDevice.Covox,
                     ParallelMode.DisneySoundSource => Emu.Hardware.ParallelDevice.DisneySoundSource,
+                    _ => null,
+                },
+                Ipx = config.Network.Mode switch
+                {
+                    NetworkMode.Host => new Emu.Machine.Network.IpxOptions(Server: true, Port: config.Network.Port),
+                    NetworkMode.Join => new Emu.Machine.Network.IpxOptions(Server: false, config.Network.Host, config.Network.Port),
                     _ => null,
                 },
                 PrintFolder = config.Ports.ResolvePrintFolder(),

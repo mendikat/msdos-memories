@@ -34,8 +34,64 @@ public sealed class Mpu401 : IIoDevice
     readonly List<byte> _sysEx = [];
     bool _inSysEx;
 
-    /// <summary>Sintetizador al que se envía la música (null: se descarta, pero el juego sigue detectando la tarjeta).</summary>
-    public IMidiOutput? Output { get; set; }
+    // Lo último que se ha mandado a cada canal: instrumento, controles (-1: ninguno) y altura. Con esto un sintetizador que
+    // se conecta a media música (al cambiar de salida o al cargar una instantánea) suena como el que había.
+    readonly int[] _programs = new int[16], _bends = new int[16];
+    readonly int[] _controls = new int[16 * 128];
+
+    [NonSerialized] IMidiOutput? _output;
+
+    /// <summary>Se llama antes de cada mensaje, para que el sintetizador cambie en su instante exacto.</summary>
+    public Action? BeforeOutput { get; set; }
+
+    public Mpu401() => ForgetChannels();
+
+    /// <summary>
+    /// Sintetizador al que se envía la música (null: se descarta, pero el juego sigue detectando la tarjeta). No se guarda
+    /// en las instantáneas. Cambiarlo en el hilo de emulación.
+    /// </summary>
+    public IMidiOutput? Output
+    {
+        get => _output;
+        set
+        {
+            _output = value;
+            if (value is null) return;
+            for (uint channel = 0; channel < 16; channel++)
+            {
+                for (uint control = 0; control < 120; control++)
+                    // Los datos de RPN no se repiten: dependen del orden en que se mandaron
+                    if (_controls[channel * 128 + control] is >= 0 and var v && control is not (6 or 38 or (>= 96 and <= 101)))
+                        value.Send(0xB0 | channel | control << 8 | (uint)v << 16);
+                if (_programs[channel] >= 0) value.Send(0xC0 | channel | (uint)_programs[channel] << 8);
+                if (_bends[channel] >= 0) value.Send(0xE0 | channel | (uint)_bends[channel] << 8);
+            }
+        }
+    }
+
+    void ForgetChannels()
+    {
+        Array.Fill(_programs, -1);
+        Array.Fill(_bends, -1);
+        Array.Fill(_controls, -1);
+    }
+
+    void Emit(uint message)
+    {
+        int channel = (int)(message & 0x0F), data = (int)(message >> 8 & 0x7F);
+        switch (message & 0xF0)
+        {
+            case 0xB0 when data == 121: // los que devuelve a su valor: modulación, expresión, pedal y altura
+                foreach (int control in (ReadOnlySpan<int>)[1, 11, 64]) _controls[channel * 128 + control] = -1;
+                _bends[channel] = -1;
+                break;
+            case 0xB0: _controls[channel * 128 + data] = (int)(message >> 16 & 0x7F); break;
+            case 0xC0: _programs[channel] = data; break;
+            case 0xE0: _bends[channel] = (int)(message >> 8 & 0x7F7F); break;
+        }
+        BeforeOutput?.Invoke();
+        _output?.Send(message);
+    }
 
     /// <summary>True cuando el programa ha puesto la tarjeta en modo UART.</summary>
     public bool UartMode => _uart;
@@ -109,7 +165,10 @@ public sealed class Mpu401 : IIoDevice
                 return;
             }
             _sysEx.Add(0xF7);
-            Output?.SendSysEx(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_sysEx));
+            var message = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_sysEx);
+            if (message is [0xF0, 0x7E, _, 0x09, ..]) ForgetChannels(); // reinicio General MIDI
+            BeforeOutput?.Invoke();
+            _output?.SendSysEx(message);
             _sysEx.Clear();
             _inSysEx = false;
             if (b == 0xF7) return;
@@ -129,7 +188,7 @@ public sealed class Mpu401 : IIoDevice
             _dataNeeded = DataBytes(b);
             if (_dataNeeded == 0)
             {
-                Output?.Send(b);
+                Emit(b);
                 if (b >= 0xF0) _status = 0; // los mensajes de sistema anulan el estado implícito
             }
             return;
@@ -139,8 +198,7 @@ public sealed class Mpu401 : IIoDevice
         _data[_dataCount++] = b;
         if (_dataCount < _dataNeeded) return;
 
-        uint message = _status | (uint)_data[0] << 8 | (_dataNeeded > 1 ? (uint)_data[1] << 16 : 0);
-        Output?.Send(message);
+        Emit(_status | (uint)_data[0] << 8 | (_dataNeeded > 1 ? (uint)_data[1] << 16 : 0));
         _dataCount = 0;
         if (_status >= 0xF0) _status = 0;
     }

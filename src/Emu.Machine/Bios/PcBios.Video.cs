@@ -6,6 +6,7 @@ public sealed partial class PcBios
     int VideoMode => Bda8(0x49);
     Emu.Core.VideoAdapter Adapter => _m.Options.Video;
     bool IsVgaOrBetter => Adapter is Emu.Core.VideoAdapter.Svga or Emu.Core.VideoAdapter.Vga or Emu.Core.VideoAdapter.S3Trio64;
+    bool IsClassic => _m.Classic != null;
     bool HasVesa => Adapter is Emu.Core.VideoAdapter.Svga or Emu.Core.VideoAdapter.S3Trio64;
     int Columns => Math.Max(1, (int)Bda16(0x4A));
     int Rows => Bda8(0x84) + 1;
@@ -153,6 +154,7 @@ public sealed partial class PcBios
                 break;
             }
             case 0x04: Cpu.AH = 0; break; // lápiz óptico
+            case 0x05 when Cpu.AL >= 0x80 && Adapter == Emu.Core.VideoAdapter.Tandy: TandyPages(); break;
             case 0x05: SelectPage(Cpu.AL & 7); break;
             case 0x06:
             case 0x07:
@@ -179,8 +181,9 @@ public sealed partial class PcBios
                 break;
             case 0x10: // EGA: solo las funciones 00h-03h (las de 07h en adelante, del DAC, son de la VGA)
                 if (IsVgaOrBetter || (Adapter == Emu.Core.VideoAdapter.Ega && Cpu.AL <= 0x03)) PaletteFunctions();
+                else if (Adapter == Emu.Core.VideoAdapter.Tandy) TandyPalette();
                 break;
-            case 0x11: if (Adapter != Emu.Core.VideoAdapter.Cga) FontFunctions(); break;
+            case 0x11: if (!IsClassic) FontFunctions(); break;
             case 0x12: // la CGA no la tiene (BL se queda en 10h: "no hay EGA"); la EGA solo la información (BL=10h)
                 if (IsVgaOrBetter || (Adapter == Emu.Core.VideoAdapter.Ega && Cpu.BL == 0x10)) AlternateSelect();
                 break;
@@ -252,12 +255,14 @@ public sealed partial class PcBios
     {
         int number = requested & 0x7F;
         bool clear = (requested & 0x80) == 0;
+        if (Adapter == Emu.Core.VideoAdapter.Hercules) number = 7; // con un monitor monocromo no hay otro
         if (VgaModes.Get(number, Adapter) is not { } mode) return;
         var vga = _m.Vga;
         vga.Svga = null; // vuelta a un modo VGA estándar
         _m.S3?.ResetExtended();
 
         vga.Program(mode.Misc, mode.Sequencer, mode.Crtc, mode.Graphics, mode.Attribute);
+        _m.Classic?.SetMode(number);
         vga.PelMask = 0xFF;
         switch (mode.Dac)
         {
@@ -275,11 +280,17 @@ public sealed partial class PcBios
         SetBda16(0x63, (ushort)(number == 7 ? 0x3B4 : 0x3D4));
         SetBda8(0x65, (byte)(number switch { 0 => 0x2C, 1 => 0x28, 2 => 0x2D, 3 or 7 => 0x29, 4 or 5 => 0x2A, 6 => 0x1E, _ => 0x29 }));
         SetBda8(0x66, 0x30); // registro de color CGA: paleta 1, intensidad
+        if (_m.Classic is { } classic)
+        {
+            SetBda8(0x65, classic.ModeControl);
+            SetBda8(0x66, classic.ColorSelect);
+        }
         SetBda8(0x84, (byte)(mode.Rows - 1));
         SetBda8(0x85, (byte)mode.CharHeight);
-        SetBda8(0x87, (byte)(clear ? 0x60 : 0xE0));
-        SetBda8(0x88, 0xF9);
-        SetBda8(0x89, 0x51);
+        // En estos bytes miran los programas si hay una EGA (87h) o una VGA (89h)
+        SetBda8(0x87, (byte)(IsClassic ? 0 : clear ? 0x60 : 0xE0));
+        SetBda8(0x88, (byte)(IsClassic ? 0 : 0xF9));
+        SetBda8(0x89, (byte)(IsClassic ? 0 : 0x51));
         SetBda16(0x60, (ushort)(mode.IsText ? 0x0607 : 0x0000));
 
         // INT 43h: fuente de los caracteres en modo gráfico, según la altura de celda del modo
@@ -294,9 +305,11 @@ public sealed partial class PcBios
             case VideoKind.Text:
                 for (uint a = 0; a < 0x8000; a += 2) Mem.Write16(mode.MemoryBase + a, 0x0720);
                 break;
-            case VideoKind.Cga4:
-            case VideoKind.Cga2:
+            case VideoKind.Cga4 or VideoKind.Cga2 when Adapter != Emu.Core.VideoAdapter.Tandy:
                 Mem.Ram.AsSpan(0xB8000, 0x8000).Clear();
+                break;
+            case VideoKind.Cga4 or VideoKind.Cga2 or VideoKind.Tandy16 or VideoKind.Tandy4: // por la ventana de la página activa
+                for (uint a = 0; a < 0x8000; a += 2) Mem.Write16(0xB8000 + a, 0);
                 break;
             default:
                 vga.ClearPlanes();
@@ -442,6 +455,37 @@ public sealed partial class PcBios
             Teletype(ch, page, ch is 7 or 8 or 10 or 13 ? -1 : attr);
         }
         if ((mode & 1) == 0) SetCursor(page, saved.Row, saved.Col);
+    }
+
+    /// <summary>INT 10h AH=05h AL=80h-83h (PCjr y Tandy): páginas de 16 KB que ven la CPU (BL) y la pantalla (BH).</summary>
+    void TandyPages()
+    {
+        var classic = _m.Classic!;
+        int register = classic.PageRegister;
+        if (Cpu.AL is 0x81 or 0x83) register = register & ~0x38 | (Cpu.BL & 7) << 3;
+        if (Cpu.AL is 0x82 or 0x83) register = register & ~0x07 | Cpu.BH & 7;
+        classic.PageRegister = (byte)register;
+        SetBda8(0x8A, (byte)register);
+        Cpu.BH = (byte)(register & 7);
+        Cpu.BL = (byte)(register >> 3 & 7);
+    }
+
+    /// <summary>INT 10h AH=10h en la Tandy: un registro de paleta, el borde o los 16 y el borde.</summary>
+    void TandyPalette()
+    {
+        var classic = _m.Classic!;
+        switch (Cpu.AL)
+        {
+            case 0x00: if (Cpu.BL < 16) classic.Palette[Cpu.BL] = (byte)(Cpu.BH & 0x0F); break;
+            case 0x01: classic.Border = (byte)(Cpu.BH & 0x0F); break;
+            case 0x02:
+            {
+                uint p = Linear(Cpu.ES, Cpu.DX);
+                for (uint i = 0; i < 16; i++) classic.Palette[i] = (byte)(Mem.Read8(p + i) & 0x0F);
+                classic.Border = (byte)(Mem.Read8(p + 16) & 0x0F);
+                break;
+            }
+        }
     }
 
     void PaletteFunctions()

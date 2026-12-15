@@ -58,10 +58,10 @@ Pulsa una imagen para verla a tamaño completo.
 | Proyecto | Contenido |
 |---|---|
 | `src/Emu.Core` | CPU x86 (`X86/`), buses de memoria y E/S (`Bus/`), planificador de eventos (`Timing/`) |
-| `src/Emu.Hardware` | PIC 8259 ×2, PIT 8254, DMA 8237, teclado 8042, CMOS/RTC, VGA y S3 Trio64, tarjetas de sonido (`Audio/`), puerto de juegos, UART 16550 (`Serial/`), puerto paralelo |
+| `src/Emu.Hardware` | PIC 8259 ×2, PIT 8254, DMA 8237, teclado 8042, CMOS/RTC, VGA y S3 Trio64, CGA/Tandy/Hercules, tarjetas de sonido y sintetizador SoundFont (`Audio/`), puerto de juegos, UART 16550 (`Serial/`), puerto paralelo |
 | `src/Emu.Storage` | Imágenes de disco, overlay de escritura, geometría CHS, lector FAT12/16, importación de disquetes y archivos comprimidos |
-| `src/Emu.Machine` | BIOS emulado (`Bios/`), redirector de red de DOS (`Dos/`), máquina completa, bucle en tiempo real, renderizado de texto, módem y null-modem por TCP (`Serial/`), impresora a PDF (`Printing/`) |
-| `src/Emu.HostFs` | Carpetas del anfitrión vistas desde DOS (nombres 8.3, atributos, fechas) e imágenes ISO 9660 |
+| `src/Emu.Machine` | BIOS emulado (`Bios/`), redirector de red de DOS (`Dos/`), máquina completa, bucle en tiempo real, renderizado de texto, módem y null-modem por TCP (`Serial/`), red IPX por UDP (`Network/`), impresora a PDF (`Printing/`) |
+| `src/Emu.HostFs` | Carpetas del anfitrión vistas desde DOS (nombres 8.3, atributos, fechas) e imágenes de CD (ISO 9660 y CUE/BIN) |
 | `src/Emu.Config` | `config.json`: perfiles por versión, máquina, unidades montadas |
 | `src/Emu.App` | Interfaz WPF (`MsDosMemories.exe`) |
 | `tools/Emu.CpuTest` | Ejecuta la suite SingleStepTests contra la CPU |
@@ -91,6 +91,7 @@ Pulsa una imagen para verla a tamaño completo.
 - [x] Puertos: joystick con mandos de Xbox, COM1/COM2 (ratón serie, módem Hayes y null-modem por TCP), LPT1
   (impresora a PDF, Covox, Disney Sound Source). Capturas, grabación de sonido y vídeo, filtros de imagen,
   freno y avance rápido, guardado rápido
+- [x] Música de CD (CUE/BIN), MIDI con SoundFont, Tandy 1000 y Hercules, partidas en red por IPX
 
 ## SVGA (VESA)
 
@@ -113,6 +114,20 @@ los controladores de Windows 3.x y muchos programas de DOS:
 - La ROM de vídeo lleva la firma «S3 86C764».
 
 Aún no se ha probado con el controlador de Windows 3.x.
+
+## CGA, Tandy y Hercules
+
+**Pantalla → Tarjeta de vídeo.** Estas tres no son una VGA recortada: tienen sus registros (6845 y los puertos de modo y
+color) y la imagen sale de ellos, así que funcionan los juegos que cambian de paleta o de modo sin pasar por el BIOS.
+
+- **CGA:** modos 0-6, registros 3D8h y 3D9h, y el texto de 16 colores en 160×100.
+- **Tandy 1000:** además, 160×200 y 320×200 en 16 colores y 640×200 en 4 (modos 8, 9 y 0Ah, los de la PCjr), paleta
+  (3DAh/3DEh), 128 KB de vídeo aparte en páginas (3DFh) y el **sonido de tres voces** y ruido (SN76489 en C0h). Los
+  juegos la reconocen por los bytes de identificación del BIOS. Ese sonido ocupa los puertos del DMA de 16 bits, por lo
+  que con ella la Sound Blaster 16 funciona como una Pro 2. Los juegos de PCjr que usan sus modos por el BIOS también
+  valen; los que programan directamente los registros propios de la PCjr, no.
+- **Hercules:** texto monocromo de 720×350 (subrayado, intenso e inverso) y gráficos de 720×348 con sus dos páginas. Usa
+  los colores elegidos en **Pantalla → Colores del texto**: para un monitor de fósforo verde o ámbar, basta con escogerlo.
 
 ## Pantalla completa
 
@@ -141,9 +156,15 @@ los bordes (por defecto) o con su proporción 4:3, según **Pantalla → Imagen 
 ## Discos grandes y CD-ROM
 
 - **INT 13h extendido** (41h-48h, direccionamiento LBA): discos de más de 504 MB, sin el límite de CHS.
-- **CD-ROM:** menú **Unidades → Instalar una unidad de CD-ROM** e **Insertar una imagen ISO...** (ISO 9660). MSCDEX
+- **CD-ROM:** menú **Unidades → Instalar una unidad de CD-ROM** e **Insertar una imagen...** (ISO 9660). MSCDEX
   está emulado (INT 2Fh AX=15xxh y un controlador «MSCD001» en la ROM), así que no hace falta cargar nada en
-  CONFIG.SYS ni AUTOEXEC.BAT. Solo datos: sin pistas de audio.
+  CONFIG.SYS ni AUTOEXEC.BAT.
+- **Música de CD:** con una imagen `.cue` (y sus `.bin` o `.wav`) suenan las pistas de audio: el juego puede reproducir,
+  parar, seguir, cambiar el volumen y saber por dónde va. Si se elige un `.bin` que tiene al lado su `.cue`, se usa la
+  `.cue`. Las pistas en MP3, OGG o FLAC no se admiten: hay que pasarlas a WAV (44,1 kHz, 16 bits, estéreo).
+- **CDPLAY:** un CD solo de música no tiene ficheros (`DIR` no muestra nada). Para oírlo sin un juego, el emulador
+  copia `CDPLAY.COM` a `C:\DOS` (o a `C:\`) cuando el CD-ROM está instalado: `CDPLAY` toca desde la pista 1,
+  `CDPLAY 3` desde la 3 y `CDPLAY S` para. Su fuente está en `tools/dos/cdplay.js`.
 
 ## Copiar y pegar
 
@@ -164,7 +185,8 @@ programados, ficheros abiertos) en `%APPDATA%\MsDosMemories\snapshots\*.mdmsnap`
 - Al pasar el ratón por una instantánea del menú se ve su miniatura.
 - **Ctrl+Alt+F5** guarda una instantánea rápida (una por versión, que se sobrescribe) y **Ctrl+Alt+F9** vuelve a ella
   sin preguntar.
-- Las conexiones del módem y del null-modem no se guardan: al cargar, la línea está colgada.
+- Las conexiones del módem y del null-modem no se guardan: al cargar, la línea está colgada. La red IPX se vuelve a
+  conectar sola.
 
 ## Velocidad: compila en Release
 
@@ -201,11 +223,16 @@ su instante (también el PWM del altavoz y los sonidos digitalizados por el DAC 
   - **Pro 2** (DSP 3.02): además estéreo de 8 bits y mezclador CT1345.
   - **16** (DSP 4.05, por defecto): 8 y 16 bits, mono o estéreo, DMA de 16 bits y mezclador CT1745.
 
-  Remuestreo con interpolación lineal y paso bajo como el filtro de salida de la tarjeta. El ADPCM se reproduce como
-  silencio con la duración correcta. `SET BLASTER` (con la 16, `A220 I7 D1 H5 P330 T6`) se añade a AUTOEXEC.BAT en
+  Remuestreo con interpolación lineal y paso bajo como el filtro de salida de la tarjeta. En todos los modelos se
+  decodifica el ADPCM de Creative (4, 2,6 y 2 bits), que algunos juegos usan para las voces. No se emula la grabación.
+  `SET BLASTER` (con la 16, `A220 I7 D1 H5 P330 T6`) se añade a AUTOEXEC.BAT en
   el overlay; se desactiva en Configuración.
 - **MPU-401** (330h, modo UART): la música General MIDI sale por un dispositivo MIDI de Windows (por defecto el
   asignador, normalmente Microsoft GS Wavetable Synth), que se elige en **Sonido → MIDI**.
+- **MIDI con SoundFont:** en **Sonido → MIDI → Elegir una SoundFont (.sf2)** se usa el sintetizador propio en lugar del de
+  Windows: 128 voces, envolventes, filtro, vibrato, reverberación y coro, y reinicios GM, GS y XG. Va al mezclador, así que
+  sale en las grabaciones de sonido y vídeo. El fichero `.sf2` no viene con el emulador: hay bancos General MIDI
+  gratuitos. No se admiten los `.sf3` (comprimidos) ni los moduladores propios del banco.
 - **Gravis Ultrasound:** GF1 con 32 voces, 1 MB de DRAM, rampas de volumen, bucles, IRQ, DMA y temporizadores.
   Desactivada por defecto; se activa en **Sonido → Gravis Ultrasound** (puerto 240h, IRQ 5, DMA 3 por defecto, sin
   chocar con la Sound Blaster). Añade `SET ULTRASND=240,3,3,5,5` a AUTOEXEC.BAT en el overlay.
@@ -253,11 +280,22 @@ los botones 1-4; un segundo mando hace de joystick B. El BIOS también responde 
 
 **Puertos → LPT1** (378h):
 
-- **Impresora:** lo que imprime DOS se guarda, a los 3 segundos de terminar, en `DocumentosMS-DOS MemoriesImpresiones`
+- **Impresora:** lo que imprime DOS se guarda, a los 3 segundos de terminar, en `Documentos\MS-DOS Memories\Impresiones`
   como PDF (texto Courier en A4), texto o los bytes tal cual. Se quitan los códigos ESC/P y se convierte la página 437;
   los gráficos de impresora no se reproducen.
 - **Covox Speech Thing** y **Disney Sound Source:** DAC de 8 bits en el puerto paralelo, como los que admiten muchos
   juegos de 1989-1993.
+
+## Partidas en red (IPX)
+
+**Puertos → Red IPX.** Uno de los equipos abre la partida y los demás se unen escribiendo su nombre o su IP. En el juego se
+elige la red IPX; no hay que cargar nada en DOS, porque el controlador está en la ROM (INT 2Fh AX=7A00h e INT 7Ah).
+
+- Los paquetes viajan por UDP (puerto 213 si no se cambia) con el protocolo de IPXNET de DOSBox, así que un DOSBox puede
+  unirse (`IPXNET CONNECT ip`) o abrir la partida (`IPXNET STARTSERVER`).
+- Quien la abre tiene que permitirlo en el firewall de Windows. Para jugar por Internet hay que redirigir ese puerto UDP en
+  el router o usar una VPN; el tráfico no va cifrado.
+- Solo IPX: no hay SPX, NetBIOS ni TCP/IP para DOS (no se emula una tarjeta NE2000).
 
 ## Atajos del emulador
 

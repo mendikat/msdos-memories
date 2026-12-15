@@ -46,6 +46,7 @@ public static class ConfigStore
         config.Ports ??= new PortsConfig();
         config.Ports.Com1 ??= new SerialPortConfig();
         config.Ports.Com2 ??= new SerialPortConfig { Mode = SerialMode.Modem };
+        config.Network ??= new NetworkConfig();
         config.Capture ??= new CaptureConfig();
         config.RecentFloppies ??= new List<string>();
         // Disquetes de fuera de la aplicación que ahora se distribuyen con ella (disquetes\<perfil>\): se usa esa copia
@@ -136,6 +137,10 @@ public static class ConfigStore
         }
         if (config.Ports.Com1.Mode == SerialMode.Mouse && config.Ports.Com2.Mode == SerialMode.Mouse)
             problems.Add("Solo puede haber un ratón serie: está en COM1 y en COM2.");
+        if (config.Network.Mode == NetworkMode.Join && string.IsNullOrWhiteSpace(config.Network.Host))
+            problems.Add("Red: falta el equipo al que unirse.");
+        if (config.Network.Mode != NetworkMode.Off && config.Network.Port is < 1 or > 65535)
+            problems.Add($"Red: puerto UDP no válido ({config.Network.Port}).");
 
         if (config.Display.FullScreenResolution is { } res && DisplayConfig.ParseResolution(res) is null)
             problems.Add($"Resolución de pantalla completa no válida: '{res}' (por ejemplo, 800x600).");

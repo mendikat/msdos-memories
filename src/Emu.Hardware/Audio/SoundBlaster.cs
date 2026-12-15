@@ -59,7 +59,9 @@ public sealed class SoundBlaster : IIoDevice, ISoundSource, IStereoSoundSource
     bool _bits16, _stereo, _signed, _sb16Command;
     int _dmaChannel;
     int _blockLength, _blockRemaining; // en muestras (bytes con ADPCM); en estéreo cuentan las de los dos canales
-    int _samplesPerByte = 1; // 2, 3 o 4 con ADPCM (se reproduce como silencio, pero con la duración correcta)
+    int _samplesPerByte = 1; // 2, 3 o 4 con ADPCM
+    readonly CreativeAdpcm _adpcm = new();
+    bool _adpcmReference; // el próximo byte es la muestra de referencia
     double _fraction;
     ScheduledEvent? _blockEnd;
     readonly byte[] _sample = new byte[2];
@@ -257,14 +259,15 @@ public sealed class SoundBlaster : IIoDevice, ISoundSource, IStereoSoundSource
                 _levelL = _levelR = (_params[0] - 128) / 128f;
                 break;
             case 0x14: StartClassicDma(Word + 1, autoInit: false, 1); break;
-            case 0x16: case 0x17: StartClassicDma(Word + 1, false, 4); break; // ADPCM de 2 bits
-            case 0x74: case 0x75: StartClassicDma(Word + 1, false, 2); break; // ADPCM de 4 bits
-            case 0x76: case 0x77: StartClassicDma(Word + 1, false, 3); break; // ADPCM de 2,6 bits
+            // ADPCM de 2, 4 y 2,6 bits; las órdenes impares empiezan por un byte de referencia
+            case 0x16: case 0x17: StartClassicDma(Word + 1, false, 4, reference: command == 0x17); break;
+            case 0x74: case 0x75: StartClassicDma(Word + 1, false, 2, reference: command == 0x75); break;
+            case 0x76: case 0x77: StartClassicDma(Word + 1, false, 3, reference: command == 0x77); break;
             case 0x1C: case 0x90: StartClassicDma(_blockSize, autoInit: true, 1); break;
             case 0x91: StartClassicDma(_blockSize, autoInit: false, 1); break;
-            case 0x1F: StartClassicDma(_blockSize, true, 4); break;
-            case 0x7D: StartClassicDma(_blockSize, true, 2); break;
-            case 0x7F: StartClassicDma(_blockSize, true, 3); break;
+            case 0x1F: StartClassicDma(_blockSize, true, 4, reference: true); break;
+            case 0x7D: StartClassicDma(_blockSize, true, 2, reference: true); break;
+            case 0x7F: StartClassicDma(_blockSize, true, 3, reference: true); break;
             case 0x40: // constante de tiempo
                 _sync();
                 _rate = Math.Max(4000, 1_000_000.0 / (256 - _params[0]));
@@ -316,14 +319,14 @@ public sealed class SoundBlaster : IIoDevice, ISoundSource, IStereoSoundSource
     #region DMA
 
     /// <summary>Órdenes de la 2.0/Pro: 8 bits sin signo por el DMA bajo; en la Pro, estéreo según el mezclador.</summary>
-    void StartClassicDma(int length, bool autoInit, int samplesPerByte)
+    void StartClassicDma(int length, bool autoInit, int samplesPerByte, bool reference = false)
     {
         _bits16 = false;
         _signed = false;
         _sb16Command = false;
         _stereo = samplesPerByte == 1 && ProStereo;
         _dmaChannel = _dma8;
-        StartDma(length, autoInit, samplesPerByte);
+        StartDma(length, autoInit, samplesPerByte, reference);
     }
 
     /// <summary>
@@ -346,10 +349,14 @@ public sealed class SoundBlaster : IIoDevice, ISoundSource, IStereoSoundSource
     /// <summary>Tramas (una muestra por canal) por segundo: en la Pro la constante de tiempo cuenta los dos canales.</summary>
     double FrameRate => _stereo && !_sb16Command ? _rate / 2 : _rate;
 
-    /// <summary>Tramas por cada unidad de la cuenta del DSP (muestras, o bytes con ADPCM).</summary>
-    double FramesPerCount => _samplesPerByte > 1 ? _samplesPerByte : _stereo ? 0.5 : 1;
+    bool IsAdpcm => _samplesPerByte > 1;
 
-    void StartDma(int length, bool autoInit, int samplesPerByte)
+    /// <summary>Tramas que faltan para acabar el bloque. El byte de referencia del ADPCM no ocupa tiempo.</summary>
+    double RemainingFrames => IsAdpcm
+        ? (_blockRemaining - (_adpcmReference ? 1 : 0)) * _samplesPerByte + _adpcm.Pending
+        : _stereo ? _blockRemaining * 0.5 : _blockRemaining;
+
+    void StartDma(int length, bool autoInit, int samplesPerByte, bool reference = false)
     {
         _sync();
         _blockEnd?.Cancel();
@@ -359,13 +366,15 @@ public sealed class SoundBlaster : IIoDevice, ISoundSource, IStereoSoundSource
         _exitAutoInit = false;
         _blockLength = _blockRemaining = length;
         _samplesPerByte = samplesPerByte;
+        _adpcmReference = reference;
+        _adpcm.Start(samplesPerByte);
         _fraction = 0;
         ScheduleBlockEnd();
     }
 
     void ScheduleBlockEnd()
     {
-        double ms = _blockRemaining * FramesPerCount * 1000.0 / FrameRate;
+        double ms = RemainingFrames * 1000.0 / FrameRate;
         _blockEnd = _scheduler.ScheduleAtMs(_scheduler.NowMs + ms, BlockFinished);
     }
 
@@ -373,7 +382,8 @@ public sealed class SoundBlaster : IIoDevice, ISoundSource, IStereoSoundSource
     {
         _sync();
         // Las muestras que el redondeo haya dejado sin consumir se leen ahora (el contador del DMA debe cuadrar)
-        while (_blockRemaining > 0 && ReadSample(out _)) _blockRemaining--;
+        if (IsAdpcm) while (ReadAdpcm(out _)) { } // se decodifican: el bloque siguiente parte de la última
+        else while (_blockRemaining > 0 && ReadSample(out _)) _blockRemaining--;
         RaiseIrq(_bits16 ? 2 : 1);
         if (_autoInit && !_exitAutoInit)
         {
@@ -417,7 +427,6 @@ public sealed class SoundBlaster : IIoDevice, ISoundSource, IStereoSoundSource
         value = 0;
         var buffer = _sample.AsSpan(0, _bits16 ? 2 : 1);
         if (_dma.Read(_dmaChannel, buffer) < buffer.Length) return false;
-        if (_samplesPerByte > 1) return true; // ADPCM: silencio
         if (_bits16)
         {
             int raw = _sample[0] | _sample[1] << 8;
@@ -427,6 +436,25 @@ public sealed class SoundBlaster : IIoDevice, ISoundSource, IStereoSoundSource
         {
             value = _signed ? (sbyte)_sample[0] / 128f : (_sample[0] - 128) / 128f;
         }
+        return true;
+    }
+
+    /// <summary>
+    /// Siguiente muestra ADPCM; lee del DMA (y descuenta del bloque) solo cuando se acaba el byte anterior. false si
+    /// el bloque ha terminado o el canal no da datos.
+    /// </summary>
+    bool ReadAdpcm(out float value)
+    {
+        value = 0;
+        while (_adpcm.Pending == 0)
+        {
+            if (_blockRemaining == 0 || _dma.Read(_dmaChannel, _sample.AsSpan(0, 1)) < 1) return false;
+            _blockRemaining--;
+            if (_adpcmReference) _adpcm.SetReference(_sample[0]);
+            else _adpcm.Load(_sample[0]);
+            _adpcmReference = false;
+        }
+        value = (_adpcm.Next() - 128) / 128f;
         return true;
     }
 
@@ -458,17 +486,17 @@ public sealed class SoundBlaster : IIoDevice, ISoundSource, IStereoSoundSource
         float lowPass = (float)(1 - Math.Exp(-2 * Math.PI * Math.Min(frameRate * 0.45, IsSb16 ? 20_000 : 12_000) / AudioMixer.SampleRate));
         if (Playing)
         {
-            // Unidades de la cuenta del DSP que avanza cada muestra de salida; en estéreo se leen de dos en dos
-            double step = frameRate / FramesPerCount / AudioMixer.SampleRate;
-            int perFrame = _samplesPerByte == 1 && _stereo ? 2 : 1;
+            // Muestras del DAC que avanza cada muestra de salida; en estéreo se leen de dos en dos
+            int perFrame = _stereo ? 2 : 1;
+            double step = frameRate * perFrame / AudioMixer.SampleRate;
             for (int i = 0; i < left.Length; i++)
             {
                 _fraction += step;
-                while (_fraction >= perFrame && _blockRemaining > 0)
+                while (_fraction >= perFrame && (_blockRemaining > 0 || _adpcm.Pending > 0))
                 {
-                    if (!ReadSample(out float l)) break; // canal enmascarado: el DSP espera
+                    if (!(IsAdpcm ? ReadAdpcm(out float l) : ReadSample(out l))) break; // canal enmascarado: el DSP espera
                     float r = l;
-                    _blockRemaining--;
+                    if (!IsAdpcm) _blockRemaining--;
                     if (perFrame == 2 && _blockRemaining > 0 && ReadSample(out r)) _blockRemaining--;
                     _fraction -= perFrame;
                     _previousL = _levelL;
@@ -476,7 +504,7 @@ public sealed class SoundBlaster : IIoDevice, ISoundSource, IStereoSoundSource
                     _levelL = l;
                     _levelR = r;
                 }
-                if (_blockRemaining == 0) _fraction = 0;
+                if (_blockRemaining == 0 && _adpcm.Pending == 0) _fraction = 0;
                 float t = (float)Math.Min(_fraction / perFrame, 1);
                 Output(left, right, i, _previousL + (_levelL - _previousL) * t, _previousR + (_levelR - _previousR) * t, lowPass);
             }

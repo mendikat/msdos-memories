@@ -36,6 +36,14 @@ public sealed class ScreenRenderer
         Message = null;
         BuildPalettes(vga);
 
+        if (machine.Classic is { } classic)
+        {
+            if (!classic.IsGraphics) return RenderText(machine, blinkOn, cursorOn);
+            bool resized = RenderClassic(classic);
+            DrawGraphicsMouse(machine.Mouse);
+            return resized;
+        }
+
         if (vga.Svga is { } svga)
         {
             bool resized = RenderSvga(vga, svga);
@@ -301,6 +309,86 @@ public sealed class ScreenRenderer
         return changed;
     }
 
+    static readonly uint[] Rgbi =
+    [
+        0xFF000000, 0xFF0000AA, 0xFF00AA00, 0xFF00AAAA, 0xFFAA0000, 0xFFAA00AA, 0xFFAA5500, 0xFFAAAAAA,
+        0xFF555555, 0xFF5555FF, 0xFF55FF55, 0xFF55FFFF, 0xFFFF5555, 0xFFFF55FF, 0xFFFFFF55, 0xFFFFFFFF,
+    ];
+
+    /// <summary>Modos gráficos de CGA, Tandy y Hercules.</summary>
+    bool RenderClassic(ClassicVideo video)
+    {
+        var format = video.Format;
+        int bytes = video.Columns * 2; // por línea
+        int perByte = format switch
+        {
+            ClassicFormat.SixteenColors => 2,
+            ClassicFormat.FourColors or ClassicFormat.FourColorsPaired => 4,
+            _ => 8,
+        };
+        int width = Math.Clamp(bytes * perByte, 8, 1280), height = Math.Clamp(video.Rows * video.LinesPerRow, 1, 480);
+        bool changed = Resize(width, height);
+
+        Span<uint> colors = stackalloc uint[16];
+        for (int i = 0; i < 16; i++)
+        {
+            colors[i] = Rgbi[format switch
+            {
+                ClassicFormat.FourColors or ClassicFormat.TwoColors => video.CgaColor(i & 3) & 0x0F,
+                ClassicFormat.Hercules => 0,
+                _ => video.ColorOf(i) & 0x0F,
+            }];
+        }
+        if (format == ClassicFormat.Hercules) // del color del fósforo que haya elegido el usuario para el texto
+            (colors[0], colors[1]) = (TextBackground ?? 0xFF000000, TextForeground ?? 0xFFFFFFFF);
+
+        var pixels = Pixels;
+        for (int y = 0; y < height; y++)
+        {
+            int p = y * width, end = p + width;
+            for (int x = 0; p < end; x++)
+            {
+                int b = video.GraphicsByte(x, y);
+                switch (format)
+                {
+                    case ClassicFormat.SixteenColors:
+                        pixels[p++] = colors[b >> 4];
+                        pixels[p++] = colors[b & 0x0F];
+                        break;
+                    case ClassicFormat.FourColors:
+                        for (int shift = 6; shift >= 0; shift -= 2) pixels[p++] = colors[b >> shift & 3];
+                        break;
+                    case ClassicFormat.FourColorsPaired:
+                        int high = video.GraphicsByte(++x, y);
+                        for (int bit = 7; bit >= 0; bit--) pixels[p++] = colors[b >> bit & 1 | (high >> bit & 1) << 1];
+                        break;
+                    default:
+                        for (int bit = 7; bit >= 0; bit--) pixels[p++] = colors[b >> bit & 1];
+                        break;
+                }
+            }
+        }
+        return changed;
+    }
+
+    /// <summary>
+    /// Atributos de la MDA y la Hercules: no hay colores, sino normal, intenso, subrayado (color 1), inverso (70h) e
+    /// invisible (00h y 08h).
+    /// </summary>
+    (uint Foreground, uint Background, bool Underline) MonoAttribute(byte attr)
+    {
+        uint dark = TextBackground ?? 0xFF000000, normal = TextForeground ?? 0xFFAAAAAA;
+        uint bright = 0xFF000000;
+        for (int shift = 0; shift < 24; shift += 8)
+        {
+            uint c = normal >> shift & 0xFF;
+            bright |= (c + (255 - c) / 2) << shift;
+        }
+        if ((attr & 0x77) == 0) return (dark, dark, false);
+        if ((attr & 0x77) == 0x70) return (dark, normal, false);
+        return ((attr & 8) != 0 ? bright : normal, dark, (attr & 7) == 1);
+    }
+
     #endregion
 
     #region Texto
@@ -314,13 +402,21 @@ public sealed class ScreenRenderer
         int cols = Math.Clamp((int)mem.Read16(0x44A), 1, 132);
         int rows = Math.Clamp(mem.Read8(0x484) + 1, 1, 60);
         int charHeight = (vga.Crtc[0x09] & 0x1F) + 1;
+        var classic = machine.Classic;
+        bool mono = classic?.Adapter == Emu.Core.VideoAdapter.Hercules;
+        if (classic != null)
+        {
+            // En las tarjetas con 6845 manda el chip: así salen también los modos de texto retocados (80×100...)
+            (cols, rows, charHeight) = (classic.Columns, Math.Min(classic.Rows, 100), classic.LinesPerRow);
+            for (int i = 0; i < 16; i++) _palette16[i] = Rgbi[classic.ColorOf(i) & 0x0F];
+        }
         bool nineDots = (vga.Sequencer[1] & 1) == 0;
         int cellWidth = nineDots ? 9 : 8;
         bool changed = Resize(cols * cellWidth, rows * charHeight);
         if (TextBackground is { } background) _palette16[0] = background;
         if (TextForeground is { } foreground) _palette16[7] = foreground;
 
-        bool blinkEnabled = (vga.Attribute[0x10] & 0x08) != 0;
+        bool blinkEnabled = classic?.Blink ?? (vga.Attribute[0x10] & 0x08) != 0;
         bool lineGraphics = (vga.Attribute[0x10] & 0x04) != 0;
         uint textBase = mode == 7 ? 0xB0000u : 0xB8000u;
         int startWord = StartAddress(vga);
@@ -339,9 +435,10 @@ public sealed class ScreenRenderer
         {
             for (int col = 0; col < cols; col++)
             {
-                uint cell = textBase + (uint)(((startWord + row * cols + col) * 2) & 0x7FFF);
-                byte ch = mem.Read8(cell);
-                byte attr = mem.Read8(cell + 1);
+                int offset = (startWord + row * cols + col) * 2;
+                uint cell = textBase + (uint)(offset & 0x7FFF);
+                byte ch = classic?.TextByte(offset) ?? mem.Read8(cell);
+                byte attr = classic?.TextByte(offset + 1) ?? mem.Read8(cell + 1);
                 if (row * cols + col == mouseCell)
                 {
                     int word = ((attr << 8 | ch) & mouse.TextScreenMask) ^ mouse.TextCursorMask;
@@ -350,13 +447,15 @@ public sealed class ScreenRenderer
                 }
                 uint fg = _palette16[attr & 0x0F];
                 uint bg = _palette16[blinkEnabled ? (attr >> 4) & 0x07 : attr >> 4];
+                bool underline = false;
+                if (mono) (fg, bg, underline) = MonoAttribute(attr);
                 if (blinkEnabled && (attr & 0x80) != 0 && !blinkOn) fg = bg;
 
                 int glyph = VgaDevice.FontBlockOffset((attr & 0x08) != 0 ? mapA : mapB) + ch * VgaDevice.BytesPerGlyph;
                 bool extend = nineDots && lineGraphics && ch is >= 0xC0 and <= 0xDF;
                 for (int y = 0; y < charHeight; y++)
                 {
-                    byte bits = font[glyph + y];
+                    byte bits = underline && y == charHeight - 1 ? (byte)0xFF : font[glyph + y];
                     int p = (row * charHeight + y) * width + col * cellWidth;
                     for (int x = 0; x < 8; x++) pixels[p + x] = (bits & (0x80 >> x)) != 0 ? fg : bg;
                     if (nineDots) pixels[p + 8] = extend && (bits & 1) != 0 ? fg : bg;
@@ -370,8 +469,9 @@ public sealed class ScreenRenderer
         {
             int crow = cursorWord / cols, ccol = cursorWord % cols;
             int start = vga.Crtc[0x0A] & 0x1F, end = Math.Min(vga.Crtc[0x0B] & 0x1F, charHeight - 1);
-            byte attr = mem.Read8(textBase + (uint)(((startWord + cursorWord) * 2 + 1) & 0x7FFF));
-            uint color = _palette16[attr & 0x0F];
+            int at = (startWord + cursorWord) * 2 + 1;
+            byte attr = classic?.TextByte(at) ?? mem.Read8(textBase + (uint)(at & 0x7FFF));
+            uint color = mono ? MonoAttribute((byte)(attr | 7)).Foreground : _palette16[attr & 0x0F];
             for (int y = start; y <= end; y++)
             {
                 int p = (crow * charHeight + y) * width + ccol * cellWidth;
@@ -398,7 +498,7 @@ public sealed class ScreenRenderer
     public static string[] GetTextLines(PcMachine machine)
     {
         var mem = machine.Memory;
-        if ((machine.Vga.Graphics[6] & 1) != 0) return [];
+        if (machine.IsGraphicsMode) return [];
         int mode = mem.Read8(0x449);
         int cols = Math.Max(1, (int)mem.Read16(0x44A));
         int rows = mem.Read8(0x484) + 1;

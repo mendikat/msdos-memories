@@ -7,15 +7,18 @@ public sealed record IsoEntry(string Name, bool IsDirectory, bool IsHidden, uint
 
 /// <summary>
 /// Imagen de CD-ROM en formato ISO 9660, de solo lectura: volumen principal, directorios y ficheros. Admite imágenes
-/// .ISO (sectores de 2048 bytes) y volcados en crudo .BIN de modo 1 (2352 bytes por sector, datos a partir del 16).
+/// .ISO (sectores de 2048 bytes), volcados en crudo .BIN de modo 1 (2352 bytes por sector, datos a partir del 16) y
+/// hojas .CUE con pistas de datos y de audio (ver <see cref="CueSheet"/>); un CD solo de audio se ve como un volumen vacío.
 /// Sin Joliet ni Rock Ridge: DOS solo ve los nombres ISO, igual que con MSCDEX.
 /// </summary>
 public sealed class Iso9660Image : IDisposable
 {
     public const int SectorSize = 2048;
 
-    readonly FileStream _file;
-    readonly int _rawSectorSize, _rawOffset;
+    public const int RawSectorSize = 2352;
+
+    readonly Dictionary<string, FileStream> _files = new(StringComparer.OrdinalIgnoreCase);
+    readonly List<CdExtent> _extents;
     readonly object _lock = new();
     readonly Dictionary<uint, List<IsoEntry>> _directories = new();
 
@@ -30,62 +33,162 @@ public sealed class Iso9660Image : IDisposable
     public string AbstractFile { get; }
     public string BibliographicFile { get; }
 
-    Iso9660Image(string path, FileStream file, int rawSectorSize, int rawOffset)
+    /// <summary>Pistas del CD (una de datos en las imágenes .iso y .bin sueltas).</summary>
+    public IReadOnlyList<CdTrack> Tracks { get; }
+
+    /// <summary>Sectores del CD: donde empieza el final del disco (lead-out).</summary>
+    public uint TotalSectors { get; }
+
+    public bool HasAudio => Tracks.Any(t => t.IsAudio);
+
+    Iso9660Image(string path, List<CdExtent> extents, IReadOnlyList<CdTrack> tracks, uint totalSectors)
     {
         Path = path;
-        _file = file;
-        _rawSectorSize = rawSectorSize;
-        _rawOffset = rawOffset;
-
-        var pvd = new byte[SectorSize];
-        for (uint s = 16; ; s++)
+        _extents = extents;
+        Tracks = tracks;
+        TotalSectors = totalSectors;
+        VolumeLabel = CopyrightFile = AbstractFile = BibliographicFile = "";
+        Created = File.GetLastWriteTime(path);
+        Root = new IsoEntry("", true, false, 0, 0, Created);
+        if (tracks.FirstOrDefault(t => !t.IsAudio) is not { } data)
         {
-            if (!ReadSector(s, pvd)) throw new InvalidDataException("No es una imagen ISO 9660: falta el descriptor de volumen principal.");
-            if (pvd[1] != 'C' || pvd[2] != 'D' || pvd[3] != '0' || pvd[4] != '0' || pvd[5] != '1')
-                throw new InvalidDataException("No es una imagen ISO 9660.");
-            if (pvd[0] == 1) break;
-            if (pvd[0] == 255) throw new InvalidDataException("La imagen ISO no tiene descriptor de volumen principal.");
+            VolumeSectors = totalSectors;
+            return; // solo audio
+        }
+
+        byte[] pvd;
+        try { pvd = ReadVolumeDescriptor(data.Start); }
+        catch
+        {
+            Dispose(); // si no, el fichero que no valía se quedaría abierto
+            throw;
         }
         VolumeLabel = Text(pvd, 40, 32);
         VolumeSectors = BitConverter.ToUInt32(pvd, 80);
         CopyrightFile = Text(pvd, 702, 37);
         AbstractFile = Text(pvd, 739, 37);
         BibliographicFile = Text(pvd, 776, 37);
-        Root = ParseRecord(pvd.AsSpan(156, 34)) ?? throw new InvalidDataException("La imagen ISO no tiene directorio raíz.");
+        Root = ParseRecord(pvd.AsSpan(156, 34))!;
         Root = Root with { Name = "" };
         Created = Root.Date;
+    }
+
+    byte[] ReadVolumeDescriptor(uint start)
+    {
+        var pvd = new byte[SectorSize];
+        for (uint s = start + 16; ; s++)
+        {
+            if (!ReadSector(s, pvd)) throw new InvalidDataException("No es una imagen ISO 9660: falta el descriptor de volumen principal.");
+            if (pvd[1] != 'C' || pvd[2] != 'D' || pvd[3] != '0' || pvd[4] != '0' || pvd[5] != '1')
+                throw new InvalidDataException("No es una imagen ISO 9660.");
+            if (pvd[0] == 255) throw new InvalidDataException("La imagen ISO no tiene descriptor de volumen principal.");
+            if (pvd[0] != 1) continue;
+            if (ParseRecord(pvd.AsSpan(156, 34)) is null) throw new InvalidDataException("La imagen ISO no tiene directorio raíz.");
+            return pvd;
+        }
     }
 
     /// <summary>Abre una imagen. Lanza <see cref="InvalidDataException"/> si no es ISO 9660.</summary>
     public static Iso9660Image Open(string path)
     {
-        var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        try
+        // Un .bin con su .cue al lado se abre por la .cue: sin ella no se sabría dónde están las pistas de audio
+        CueSheet? sheet = null;
+        if (path.EndsWith(".cue", StringComparison.OrdinalIgnoreCase)) sheet = CueSheet.Load(path);
+        else if (path.EndsWith(".bin", StringComparison.OrdinalIgnoreCase)
+                 && System.IO.Path.ChangeExtension(path, ".cue") is var cue && File.Exists(cue))
         {
+            try
+            {
+                var candidate = CueSheet.Load(cue);
+                string full = System.IO.Path.GetFullPath(path);
+                if (candidate.Extents.Any(e => string.Equals(System.IO.Path.GetFullPath(e.File), full, StringComparison.OrdinalIgnoreCase)))
+                    (sheet, path) = (candidate, cue);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                // Una .cue que no vale no impide usar los datos del .bin
+            }
+        }
+
+        List<CdExtent> extents;
+        IReadOnlyList<CdTrack> tracks;
+        uint total;
+        if (sheet != null) (extents, tracks, total) = (sheet.Extents, sheet.Tracks, sheet.TotalSectors);
+        else
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             // Volcado en crudo: cada sector empieza con el patrón de sincronismo 00 FF×10 00
             var head = new byte[16];
             int n = file.Read(head, 0, 16);
             bool raw = n == 16 && head[0] == 0 && head[11] == 0 && head.AsSpan(1, 10).ToArray().All(b => b == 0xFF);
-            return raw ? new Iso9660Image(path, file, 2352, head[15] == 2 ? 24 : 16) : new Iso9660Image(path, file, SectorSize, 0);
+            int size = raw ? RawSectorSize : SectorSize;
+            total = (uint)(file.Length / size);
+            extents = [new CdExtent(0, total, path, 0, size, raw ? head[15] == 2 ? 24 : 16 : 0, IsAudio: false, SwapBytes: false)];
+            tracks = [new CdTrack(1, false, 0, total)];
         }
-        catch
+        return new Iso9660Image(path, extents, tracks, total);
+    }
+
+    /// <summary>Lee parte de un sector del CD. False si no está en ningún fichero (huecos entre pistas, fin del disco).</summary>
+    bool ReadExtent(CdExtent extent, uint sector, int offset, Span<byte> buffer)
+    {
+        lock (_lock)
         {
-            file.Dispose();
-            throw;
+            if (_disposed) return false;
+            try
+            {
+                if (!_files.TryGetValue(extent.File, out var file))
+                    _files[extent.File] = file = new FileStream(extent.File, FileMode.Open, FileAccess.Read, FileShare.Read);
+                long at = extent.Offset + (long)(sector - extent.Start) * extent.SectorSize + offset;
+                if (at + buffer.Length > file.Length) return false;
+                file.Position = at;
+                file.ReadExactly(buffer);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return false; // el fichero ya no está: para el programa, un sector ilegible
+            }
         }
+    }
+
+    CdExtent? Find(uint sector)
+    {
+        foreach (var e in _extents)
+            if (sector >= e.Start && sector - e.Start < e.Count) return e;
+        return null;
+    }
+
+    /// <summary>Lee 2352 bytes de sonido (588 muestras estéreo de 16 bits). False si el sector no es de audio.</summary>
+    public bool ReadAudio(uint sector, Span<byte> buffer)
+    {
+        if (Find(sector) is not { IsAudio: true } extent || !ReadExtent(extent, sector, 0, buffer[..RawSectorSize])) return false;
+        if (extent.SwapBytes)
+            for (int i = 0; i < RawSectorSize; i += 2) (buffer[i], buffer[i + 1]) = (buffer[i + 1], buffer[i]);
+        return true;
+    }
+
+    /// <summary>Lee un sector en crudo (2352 bytes); si la imagen solo guarda los datos, se rehacen el sincronismo y la cabecera.</summary>
+    public bool ReadRaw(uint sector, Span<byte> buffer)
+    {
+        if (Find(sector) is not { } extent) return false;
+        if (extent.IsAudio) return ReadAudio(sector, buffer);
+        if (extent.SectorSize == RawSectorSize) return ReadExtent(extent, sector, 0, buffer[..RawSectorSize]);
+        buffer[..RawSectorSize].Clear();
+        buffer[1..11].Fill(0xFF);
+        uint frames = sector + 150;
+        static byte Bcd(uint v) => (byte)(v / 10 << 4 | v % 10);
+        buffer[12] = Bcd(frames / (75 * 60));
+        buffer[13] = Bcd(frames / 75 % 60);
+        buffer[14] = Bcd(frames % 75);
+        buffer[15] = 1;
+        return ReadSector(sector, buffer[16..]);
     }
 
     /// <summary>Lee un sector lógico de 2048 bytes. Devuelve false si está fuera de la imagen.</summary>
     public bool ReadSector(uint sector, Span<byte> buffer)
     {
-        long offset = (long)sector * _rawSectorSize + _rawOffset;
-        lock (_lock)
-        {
-            if (offset + SectorSize > _file.Length) return false;
-            _file.Position = offset;
-            _file.ReadExactly(buffer[..SectorSize]);
-        }
-        return true;
+        return Find(sector) is { IsAudio: false } extent && ReadExtent(extent, sector, extent.DataOffset, buffer[..SectorSize]);
     }
 
     /// <summary>Lee <paramref name="count"/> bytes de un fichero a partir de <paramref name="position"/>.</summary>
@@ -161,5 +264,15 @@ public sealed class Iso9660Image : IDisposable
 
     static string Text(byte[] data, int offset, int length) => Encoding.ASCII.GetString(data, offset, length).TrimEnd(' ', '\0');
 
-    public void Dispose() => _file.Dispose();
+    bool _disposed;
+
+    public void Dispose()
+    {
+        lock (_lock)
+        {
+            _disposed = true;
+            foreach (var file in _files.Values) file.Dispose();
+            _files.Clear();
+        }
+    }
 }

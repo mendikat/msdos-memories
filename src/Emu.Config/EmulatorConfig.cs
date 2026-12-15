@@ -24,6 +24,8 @@ public sealed class EmulatorConfig
 
     public PortsConfig Ports { get; set; } = new();
 
+    public NetworkConfig Network { get; set; } = new();
+
     public CaptureConfig Capture { get; set; } = new();
 
     public DiskWriteMode WriteMode { get; set; } = DiskWriteMode.Overlay;
@@ -166,6 +168,12 @@ public sealed class SoundConfig
 
     /// <summary>Nombre del dispositivo MIDI de Windows; null: el asignador MIDI (normalmente Microsoft GS Wavetable Synth).</summary>
     public string? MidiDevice { get; set; }
+
+    /// <summary>Banco de instrumentos SoundFont (.sf2) del sintetizador propio.</summary>
+    public string? SoundFont { get; set; }
+
+    /// <summary>La música MIDI suena con <see cref="SoundFont"/> en el mezclador, y no por <see cref="MidiDevice"/>.</summary>
+    public bool UseSoundFont { get; set; }
 
     /// <summary>Hay Gravis Ultrasound. Se añade SET ULTRASND a AUTOEXEC.BAT en el overlay.</summary>
     public bool Gus { get; set; }

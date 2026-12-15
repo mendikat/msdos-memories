@@ -2,7 +2,7 @@ using Emu.Core.X86;
 namespace Emu.Machine.Bios;
 
 /// <summary>
-/// Gancho de INT 2Fh para el redirector de unidades del anfitrión. El stub en ROM es:
+/// Gancho de INT 2Fh para el redirector de unidades del anfitrión, MSCDEX e IPX. El stub en ROM es:
 /// <code>FE 38 id ; JMP FAR [CS:anterior] ; IRET</code>. Si el redirector atiende la llamada, el código C#
 /// salta directamente al IRET; si no, se encadena al manejador anterior (el de DOS u otro TSR).
 /// </summary>
@@ -29,6 +29,7 @@ public sealed partial class PcBios
         {
             0x11 => _m.Redirector.Handle(),
             0x15 => CdRomFunction(), // MSCDEX
+            0x7A => IpxInstallCheck(),
             _ => null,
         };
         if (result is not { } error) return;
@@ -42,9 +43,9 @@ public sealed partial class PcBios
     void PollRedirector()
     {
         var redirector = _m.Redirector;
-        if (redirector is not { HasDrives: true } || ++_pollTicks < 18) return;
+        if (redirector is null || !(redirector.HasDrives || _m.Ipx != null) || ++_pollTicks < 18) return;
         _pollTicks = 0;
-        if (!redirector.Poll() || _int2fHooked) return;
+        if (!redirector.Poll(evenWithoutDrives: _m.Ipx != null) || _int2fHooked) return;
 
         // Encadena: guarda el vector actual (el de DOS u otro TSR) y apunta INT 2Fh al stub
         ushort oldOffset = Mem.Read16(0x2F * 4), oldSegment = Mem.Read16(0x2F * 4 + 2);
