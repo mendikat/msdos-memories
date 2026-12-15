@@ -439,8 +439,10 @@ dotnet run -c Release --project src/Emu.App
 La configuración vive en `%APPDATA%\MsDosMemories\config.json`. La primera vez se crea a partir de `src/Emu.App/config.default.json`.
 
 **Compila siempre en Release para jugar.** En Debug la CPU emulada va unas 5 veces más despacio y el sonido se corta; con
-el depurador conectado, unas 4 veces, porque desactiva las optimizaciones aunque la compilación sea Release. En VS Code, la
-configuración «MS-DOS Memories» compila en Release: lánzala con **Ejecutar sin depurar** (Ctrl+F5). La barra de estado
+el depurador conectado, unas 4 veces, porque desactiva las optimizaciones aunque la compilación sea Release. En VS Code y
+sus derivados, **Ejecutar sin depurar** (Ctrl+F5) no sirve con netcoredbg, que se engancha igualmente: usa la configuración
+«MS-DOS Memories (rápido, sin depurador)», que compila en Release y relanza la aplicación sola fuera del depurador, o la
+tarea «Ejecutar MS-DOS Memories (rápido, sin depurador)». La barra de estado
 avisa cuando el emulador es una compilación Debug o tiene el depurador conectado.
 
 ### Publicar una versión

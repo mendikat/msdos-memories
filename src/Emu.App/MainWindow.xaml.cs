@@ -46,7 +46,7 @@ public partial class MainWindow : Window
 
     /// <summary>netcoredbg (el depurador de la extensión de C#) desactiva las optimizaciones del JIT aunque se le pida que no.</summary>
     static string DebuggerNote => Debugger.IsAttached && DebugBuildNote.Length == 0
-        ? " · depurador conectado (~4 veces más lento): ejecuta sin depurar"
+        ? " · depurador conectado (~4 veces más lento): usa «rápido, sin depurador»"
         : "";
     WriteableBitmap? _bitmap;
     double _lastFrameMs;

@@ -2,7 +2,18 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "MS-DOS Memories (con depurador: ~4 veces más lento)",
+      "name": "MS-DOS Memories (rápido, sin depurador)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-app-release",
+      "program": "${workspaceFolder}/src/Emu.App/bin/Release/net10.0-windows/MsDosMemories.exe",
+      "cwd": "${workspaceFolder}/src/Emu.App/bin/Release/net10.0-windows",
+      "env": { "EMU_SIN_DEPURADOR": "1" },
+      "console": "internalConsole",
+      "stopAtEntry": false
+    },
+    {
+      "name": "MS-DOS Memories (Release con depurador: ~4 veces más lento)",
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build-app-release",
