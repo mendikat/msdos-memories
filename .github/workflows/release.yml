@@ -29,6 +29,8 @@ jobs:
           dotnet publish src/Emu.App -c Release -r win-x64 --self-contained `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
             -p:Version=$version -p:DebugType=none -o publish
+          # El empaquetado en un solo fichero deja fuera 4HELP.EXE (un ejecutable de DOS)
+          Copy-Item src/Emu.App/4dos/* publish/4dos/ -Force
           Copy-Item LICENSE, README.md publish/
           Compress-Archive -Path publish/* -DestinationPath "MsDosMemories-$version-win-x64.zip"
 
