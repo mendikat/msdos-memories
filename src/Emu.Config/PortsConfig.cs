@@ -99,7 +99,7 @@ public sealed class PortsConfig
     public string? PrintFolder { get; set; }
 
     public string ResolvePrintFolder() => PrintFolder ?? Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "MS-DOS Memories", "Impresiones");
+        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), Emu.Core.AppInfo.Name, "Impresiones");
 }
 
 /// <summary>Red IPX de la máquina.</summary>
@@ -150,5 +150,5 @@ public sealed class CaptureConfig
     public string? Folder { get; set; }
 
     public string ResolveFolder(Environment.SpecialFolder kind) =>
-        Folder ?? Path.Combine(Environment.GetFolderPath(kind), "MS-DOS Memories");
+        Folder ?? Path.Combine(Environment.GetFolderPath(kind), Emu.Core.AppInfo.Name);
 }

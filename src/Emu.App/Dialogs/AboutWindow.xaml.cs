@@ -9,7 +9,7 @@ public partial class AboutWindow : Window
     {
         InitializeComponent();
         var version = Assembly.GetExecutingAssembly().GetName().Version;
-        AppNameText.Text = $"MS-DOS Memories {version?.ToString(3)}";
+        AppNameText.Text = $"{Emu.Core.AppInfo.Name} {version?.ToString(3)}";
     }
 
     void Mail_RequestNavigate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)

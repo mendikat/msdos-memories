@@ -15,9 +15,10 @@ public static class ConfigStore
         AllowTrailingCommas = true,
     };
 
-    /// <summary>%APPDATA%\MsDosMemories\config.json</summary>
+    /// <summary>%APPDATA%\MsDosMemories\config.json, o en la carpeta de EMU_DATA_DIR (para probar sin tocar los datos de uno).</summary>
     public static string DefaultPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MsDosMemories", "config.json");
+        Environment.GetEnvironmentVariable("EMU_DATA_DIR") is { Length: > 0 } folder ? folder
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MsDosMemories"), "config.json");
 
     /// <summary>
     /// Carga la configuración del usuario. Si no existe, la crea a partir de la plantilla
@@ -28,9 +29,19 @@ public static class ConfigStore
         if (File.Exists(path)) return Load(path);
 
         var config = defaultsPath != null && File.Exists(defaultsPath) ? Load(defaultsPath) : new EmulatorConfig();
+#if STORE
+        config.Language = LanguageFor(System.Globalization.CultureInfo.CurrentUICulture);
+#endif
         Save(config, path);
         return config;
     }
+
+    /// <summary>
+    /// Idioma del primer arranque en la edición de Microsoft Store, según el de Windows: español si es el español u otra
+    /// lengua de España; si no, inglés. Fuera de la Store se empieza siempre en español.
+    /// </summary>
+    public static Emu.Core.UiLanguage LanguageFor(System.Globalization.CultureInfo windows) =>
+        windows.TwoLetterISOLanguageName is "es" or "ca" or "eu" or "gl" ? Emu.Core.UiLanguage.Spanish : Emu.Core.UiLanguage.English;
 
     public static EmulatorConfig Load(string path) =>
         Migrate(JsonSerializer.Deserialize<EmulatorConfig>(File.ReadAllText(path), Options)

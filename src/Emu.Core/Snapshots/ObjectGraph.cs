@@ -462,7 +462,7 @@ public static class ObjectGraph
         public object Run(Stream input)
         {
             var r = new BinaryReader(input);
-            if (r.ReadInt32() != Magic) throw new InvalidDataException(T("No es una instantánea de MS-DOS Memories."));
+            if (r.ReadInt32() != Magic) throw new InvalidDataException(T("No es una instantánea de este emulador."));
             _types = new Type[r.ReadInt32()];
             for (int i = 0; i < _types.Length; i++)
             {

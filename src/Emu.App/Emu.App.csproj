@@ -6,6 +6,9 @@
     <RootNamespace>Emu.App</RootNamespace>
     <AssemblyName>MsDosMemories</AssemblyName>
     <ApplicationIcon>assets\msdos.ico</ApplicationIcon>
+    <ApplicationIcon Condition="'$(Configuration)' == 'Store'">assets\store\dosmemories.ico</ApplicationIcon>
+    <Product Condition="'$(Configuration)' == 'Store'">DOS Memories</Product>
+    <AssemblyTitle Condition="'$(Configuration)' == 'Store'">DOS Memories</AssemblyTitle>
     <!-- ThemeMode (tema oscuro Fluent) sigue marcado como experimental en WPF. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
@@ -17,14 +20,16 @@
     <ProjectReference Include="..\Emu.HostFs\Emu.HostFs.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="assets\msdos.ico" />
-    <Resource Include="assets\msdos-256.png" />
+    <Resource Include="assets\msdos.ico" Condition="'$(Configuration)' != 'Store'" />
+    <Resource Include="assets\msdos-256.png" Condition="'$(Configuration)' != 'Store'" />
+    <Resource Include="assets\store\dosmemories.ico" Link="assets\msdos.ico" Condition="'$(Configuration)' == 'Store'" />
+    <Resource Include="assets\store\dosmemories-256.png" Link="assets\msdos-256.png" Condition="'$(Configuration)' == 'Store'" />
     <Resource Include="assets\javier-urrutia-author.png" />
     <None Update="config.default.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- 4DOS 8.00 de JP Software (licencia libre en 4dos\LICENSE.TXT; ficheros sin modificar) -->
     <None Include="4dos\*" CopyToOutputDirectory="PreserveNewest" />
-    <!-- Disquetes de instalación de MS-DOS que se distribuyen con la aplicación (menú Disquete A:) -->
-    <None Include="..\..\disquetes\**\*" Link="disquetes\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Disquetes de MS-DOS de quien compila (fuera de git, tienen derechos de autor). Nunca en el paquete de la Store. -->
+    <None Condition="'$(Configuration)' != 'Store'" Include="..\..\disquetes\**\*" Link="disquetes\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Emu.Core.Lang" Static="true" />

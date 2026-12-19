@@ -181,8 +181,9 @@ public partial class MainWindow : Window
     void ApplyLanguage()
     {
         LanguageSource.Instance.Language = _config.Language;
-        WinWorldMenu.Items.Clear();
-        foreach (var item in DosDownloadItems()) WinWorldMenu.Items.Add(item);
+        WelcomeTitle.Text = T($"Bienvenido a {AppInfo.Name}");
+        DosDownloadMenu.Items.Clear();
+        foreach (var item in DosDownloadItems()) DosDownloadMenu.Items.Add(item);
         RefreshVersionMenu();
         ApplySound();
         UpdateRecordStatus();
@@ -1192,18 +1193,18 @@ public partial class MainWindow : Window
             T("Instalar Windows"), MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
-    const string WinWorldWindowsUrl = "https://winworldpc.com/product/windows-3/311";
+    const string WindowsDownloadUrl = "https://winworldpc.com/product/windows-3/311";
 
-    void OpenWinWorldWindows_Click(object sender, RoutedEventArgs e)
+    void WindowsDownload_Click(object sender, RoutedEventArgs e)
     {
         MessageDialog.Show(this,
-            T("Se abre WinWorld en el navegador. Elige la versión de Windows 3.11 y el idioma que quieras y descárgala (vale el " +
+            T("Se abre en el navegador una página externa, ajena a esta aplicación. Elige la versión de Windows 3.11 y el idioma que quieras y descárgala (vale el " +
             ".7z con imágenes de disquete o con sus ficheros). Después usa «Instalar Windows 3.x desde disquetes...» con lo descargado."),
             T("Descargar Windows"), MessageBoxButton.OK, MessageBoxImage.Information);
-        Process.Start(new ProcessStartInfo(WinWorldWindowsUrl) { UseShellExecute = true });
+        Process.Start(new ProcessStartInfo(WindowsDownloadUrl) { UseShellExecute = true });
     }
 
-    const string WinWorldUrl = "https://winworldpc.com/product/ms-dos";
+    const string DosDownloadUrl = "https://winworldpc.com/product/ms-dos";
 
     /// <summary>Versiones de MS-DOS en WinWorld (nombre y página). Sin versión, la página es la de MS-DOS 1.x.</summary>
     static readonly (string Name, string Page)[] DosDownloads =
@@ -1220,7 +1221,7 @@ public partial class MainWindow : Window
     IEnumerable<MenuItem> DosDownloadItems() => DosDownloads.Select(d =>
     {
         var item = new MenuItem { Header = T(d.Name) };
-        item.Click += (_, _) => OpenWinWorld($"{WinWorldUrl}/{d.Page}");
+        item.Click += (_, _) => OpenDosDownload($"{DosDownloadUrl}/{d.Page}");
         return item;
     });
 
@@ -1232,10 +1233,10 @@ public partial class MainWindow : Window
         menu.IsOpen = true;
     }
 
-    void OpenWinWorld(string url)
+    void OpenDosDownload(string url)
     {
         MessageDialog.Show(this,
-            T("Se abre WinWorld en el navegador. Elige la versión y el idioma, y descarga la variante de disquetes de " +
+            T("Se abre en el navegador una página externa, ajena a esta aplicación. Elige la versión y el idioma, y descarga la variante de disquetes de " +
             "3,5\" (1,44 MB). Después usa «Importar disquetes de MS-DOS...» con el .7z descargado: se crea una versión " +
             "con esos disquetes y un disco duro nuevo, y arranca la instalación."),
             T("Descargar MS-DOS"), MessageBoxButton.OK, MessageBoxImage.Information);
@@ -1430,7 +1431,7 @@ public partial class MainWindow : Window
             };
             var open = new MenuItem { Header = T("_Abrir en el Explorador"), Icon = Glyph("", "IconYellow") };
             string folder = mount.IsArchive ? Emu.Storage.ArchiveDrive.FolderFor(mount.Path, EmulatorSession.ArchiveCache(_dataDir)) : mount.Path;
-            open.Click += (_, _) => { if (Directory.Exists(folder)) Process.Start(new ProcessStartInfo { FileName = folder, UseShellExecute = true }); };
+            open.Click += (_, _) => { if (Directory.Exists(folder)) Shell.OpenFolder(folder); };
             var remove = new MenuItem { Header = T("_Quitar la unidad"), Icon = Glyph("", "IconRed") };
             remove.Click += (_, _) => RemoveMount(mount);
             var change = new MenuItem

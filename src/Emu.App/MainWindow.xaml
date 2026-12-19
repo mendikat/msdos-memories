@@ -2,7 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="clr-namespace:Emu.App"
-        Title="MS-DOS Memories" Width="1060" Height="860" MinWidth="640" MinHeight="520"
+        xmlns:core="clr-namespace:Emu.Core;assembly=Emu.Core"
+        Title="{x:Static core:AppInfo.Name}" Width="1060" Height="860" MinWidth="640" MinHeight="520"
        
         WindowStartupLocation="CenterScreen">
 
@@ -25,7 +26,7 @@
                 <MenuItem Header="{l:Tr '_Configuración...'}" Click="Settings_Click">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE713;" Foreground="{StaticResource IconGray}" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="{l:Tr 'Descargar MS-DOS de _WinWorld (navegador)'}" x:Name="WinWorldMenu">
+                <MenuItem Header="{l:Tr 'Descargar MS-DOS (descarga _externa)'}" x:Name="DosDownloadMenu">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE774;" Foreground="{StaticResource IconCyan}" /></MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="{l:Tr '_Instalar MS-DOS en un disco nuevo...'}" Click="InstallDos_Click">
@@ -34,10 +35,10 @@
                 <MenuItem Header="{l:Tr 'Importar _disquetes de MS-DOS (.7z, .zip, .img)...'}" Click="ImportFloppies_Click">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE8B5;" Foreground="{StaticResource IconYellow}" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="{l:Tr 'Instalar _Windows 3.x desde disquetes (.7z de WinWorld)...'}" Click="InstallWindows_Click">
+                <MenuItem Header="{l:Tr 'Instalar _Windows 3.x desde disquetes (.7z)...'}" Click="InstallWindows_Click">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE8A1;" Foreground="{StaticResource IconBlue}" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="{l:Tr 'Descargar Windows 3.11 de WinWorld (navegador)...'}" Click="OpenWinWorldWindows_Click" />
+                <MenuItem Header="{l:Tr 'Descargar Windows 3.11 (descarga externa)...'}" Click="WindowsDownload_Click" />
                 <Separator />
                 <MenuItem Header="{l:Tr '_Recargar la configuración y reiniciar'}" Click="ReloadConfig_Click">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE72C;" Foreground="{StaticResource IconCyan}" /></MenuItem.Icon>
@@ -273,15 +274,15 @@
                         MaxWidth="560" Background="{StaticResource PanelBackground}" BorderBrush="{StaticResource PanelBorder}"
                         BorderThickness="1" CornerRadius="8" Padding="28,24">
                     <StackPanel>
-                        <TextBlock Text="{l:Tr 'Bienvenido a MS-DOS Memories'}" Foreground="White" FontSize="20" FontWeight="SemiBold" />
+                        <TextBlock x:Name="WelcomeTitle" Foreground="White" FontSize="20" FontWeight="SemiBold" />
                         <TextBlock Margin="0,10,0,0" Foreground="{StaticResource MutedText}" FontSize="13" TextWrapping="Wrap"
-                                   Text="{l:Tr 'Aún no hay ninguna versión de MS-DOS. El emulador no la incluye porque tiene derechos de autor: descárgala de WinWorld y después impórtala.'}" />
+                                   Text="{l:Tr 'Aún no hay ninguna versión de MS-DOS. El emulador no la incluye porque tiene derechos de autor: descárgala de una página externa y después impórtala.'}" />
                         <TextBlock Margin="0,16,0,6" Foreground="White" FontSize="13" TextWrapping="Wrap"
                                    Text="{l:Tr '1. Descarga los disquetes de 3,5&quot; de la versión que quieras (un .7z).'}" />
                         <Button HorizontalAlignment="Left" Padding="14,5" Click="WelcomeDownload_Click" Cursor="Hand" Focusable="False">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource Glyph}" Text="&#xE774;" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{StaticResource IconCyan}" />
-                                <TextBlock Text="{l:Tr 'Descargar MS-DOS'}" VerticalAlignment="Center" />
+                                <TextBlock Text="{l:Tr 'Descargar MS-DOS (descarga externa)'}" VerticalAlignment="Center" />
                                 <TextBlock Style="{StaticResource Glyph}" Text="&#xE70D;" FontSize="10" Margin="10,0,0,0" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>

@@ -5,5 +5,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <Authors>Mendikat</Authors>
+    <Version>1.0.0</Version>
+    <Configurations>Debug;Release;Store</Configurations>
+  </PropertyGroup>
+  <!-- Edición de Microsoft Store (installer/DosMemories.Msix): como Release, con otro nombre y otro icono (AppInfo). -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Store'">
+    <Optimize>true</Optimize>
+    <DebugType>none</DebugType>
+    <DefineConstants>$(DefineConstants);STORE</DefineConstants>
   </PropertyGroup>
 </Project>

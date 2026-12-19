@@ -232,7 +232,7 @@ public sealed class HayesModem : ISerialPeer, IDisposable
                 case 'I':
                 {
                     int n = Number(s, ref i);
-                    Line(n == 0 ? "MS-DOS Memories TCP modem" : "57600");
+                    Line(n == 0 ? Emu.Core.AppInfo.Name + " TCP modem" : "57600");
                     break;
                 }
                 case 'S':

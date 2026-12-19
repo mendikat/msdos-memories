@@ -1,0 +1,14 @@
+<!-- Identity of the application in Microsoft Store, exactly as Partner Center shows it in the application page >
+     Product management > Product identity. The Store rejects a package whose values differ. -->
+<Project>
+  <PropertyGroup>
+    <!-- Package/Identity/Name -->
+    <StoreIdentityName>Mendikat.DOSMemories</StoreIdentityName>
+    <!-- Package/Identity/Publisher -->
+    <StorePublisher>CN=072BED3E-DB22-479A-A36B-2232A98463F4</StorePublisher>
+    <!-- Package/Properties/PublisherDisplayName -->
+    <StorePublisherDisplayName>Mendikat</StorePublisherDisplayName>
+    <!-- Name shown in the Store and in the Start menu: one of those reserved in Product management > Manage app names -->
+    <StoreDisplayName>DOS Memories</StoreDisplayName>
+  </PropertyGroup>
+</Project>

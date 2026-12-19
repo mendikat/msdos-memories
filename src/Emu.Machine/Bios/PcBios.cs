@@ -391,7 +391,7 @@ public sealed partial class PcBios
             CpuModel.I80386 => "80386",
             _ => "80486",
         };
-        WriteString($"MS-DOS Memories BIOS - CPU {cpu} - {PcMachine.ConventionalMemoryKb} KB\r\n");
+        WriteString($"{Emu.Core.AppInfo.Name} BIOS - CPU {cpu} - {PcMachine.ConventionalMemoryKb} KB\r\n");
         if (_m.FloppyA.Media != null) WriteString($"A: {_m.FloppyA.Media.Name}\r\n");
         if (_m.HardDisk.Media != null)
         {

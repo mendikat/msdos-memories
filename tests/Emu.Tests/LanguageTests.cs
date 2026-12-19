@@ -135,6 +135,15 @@ public partial class LanguageTests
         Assert.Equal("Volumen 80 %", Lang.T($"Volumen {80} %"));
     }
 
+    [Theory]
+    [InlineData("es-ES", UiLanguage.Spanish)]
+    [InlineData("es-MX", UiLanguage.Spanish)]
+    [InlineData("eu-ES", UiLanguage.Spanish)]
+    [InlineData("en-US", UiLanguage.English)]
+    [InlineData("de-DE", UiLanguage.English)]
+    public void StoreEdition_StartsInTheLanguageOfWindows(string windows, UiLanguage expected) =>
+        Assert.Equal(expected, ConfigStore.LanguageFor(System.Globalization.CultureInfo.GetCultureInfo(windows)));
+
     [Fact]
     public void Language_IsSavedInTheConfiguration()
     {

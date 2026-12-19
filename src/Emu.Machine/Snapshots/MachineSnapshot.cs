@@ -100,7 +100,7 @@ public static class MachineSnapshot
     public static SnapshotInfo ReadInfo(Stream input)
     {
         using var zip = new ZipArchive(input, ZipArchiveMode.Read, leaveOpen: true);
-        var entry = zip.GetEntry("info.json") ?? throw new InvalidDataException(T("No es una instantánea de MS-DOS Memories."));
+        var entry = zip.GetEntry("info.json") ?? throw new InvalidDataException(T("No es una instantánea de este emulador."));
         using var stream = entry.Open();
         return JsonSerializer.Deserialize<SnapshotInfo>(stream, Json) ?? throw new InvalidDataException(T("Instantánea vacía."));
     }
@@ -113,7 +113,7 @@ public static class MachineSnapshot
     {
         using var zip = new ZipArchive(input, ZipArchiveMode.Read, leaveOpen: true);
         SnapshotInfo info;
-        using (var stream = (zip.GetEntry("info.json") ?? throw new InvalidDataException(T("No es una instantánea de MS-DOS Memories."))).Open())
+        using (var stream = (zip.GetEntry("info.json") ?? throw new InvalidDataException(T("No es una instantánea de este emulador."))).Open())
             info = JsonSerializer.Deserialize<SnapshotInfo>(stream, Json) ?? throw new InvalidDataException(T("Instantánea vacía."));
         if (info.BuildId != ObjectGraph.BuildId)
             throw new InvalidOperationException(T("La instantánea se guardó con otra versión del emulador y no se puede cargar con esta."));

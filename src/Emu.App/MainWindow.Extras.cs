@@ -373,7 +373,7 @@ public partial class MainWindow
     static void OpenFolder(string folder)
     {
         Directory.CreateDirectory(folder);
-        Process.Start(new ProcessStartInfo { FileName = folder, UseShellExecute = true });
+        Shell.OpenFolder(folder);
     }
 
     #endregion

@@ -373,7 +373,7 @@ insertar el disco 1 por sí solo. Con 6.22 la instalación completa tarda ~30 s.
 
 ### Otras versiones e idiomas (WinWorld)
 
-**Archivo → Descargar MS-DOS de WinWorld** (o el botón **Descargar MS-DOS** de la bienvenida, que aparece mientras no
+**Archivo → Descargar MS-DOS (descarga externa)** (o el botón **Descargar MS-DOS (descarga externa)** de la bienvenida, que aparece mientras no
 hay ninguna versión) despliega las versiones de 3.31 a 6.22 y abre en el navegador la página de la elegida en
 <https://winworldpc.com/product/ms-dos>, con sus idiomas. Descarga la variante de disquetes de 3,5" (1,44 MB),
 que llega como `.7z`. El emulador no la descarga por sí mismo: WinWorld pasa por una página de servidores, limita
@@ -387,8 +387,8 @@ perfil con la versión y el idioma sacados del nombre (`Microsoft MS-DOS 6.22 [S
 
 ## Windows 3.x
 
-**Archivo → Descargar Windows 3.11 de WinWorld** abre <https://winworldpc.com/product/windows-3/311> en el navegador
-(la descarga la haces tú). **Archivo → Instalar Windows 3.x desde disquetes (.7z de WinWorld)...** lee lo descargado
+**Archivo → Descargar Windows 3.11 (descarga externa)** abre <https://winworldpc.com/product/windows-3/311> en el navegador
+(la descarga la haces tú). **Archivo → Instalar Windows 3.x desde disquetes (.7z)...** lee lo descargado
 (imágenes de disquete o los ficheros ya sacados de los discos, que es como viene Windows 3.11 en español), copia
 todo a `C:\WININST` del perfil activo (sobre los cambios del disco: la imagen original no se toca; así el instalador
 no pide cambiar de disquete), añade `HIMEM.SYS` a CONFIG.SYS si falta y reinicia la máquina. Después se ejecuta en
@@ -437,7 +437,8 @@ dotnet test
 dotnet run -c Release --project src/Emu.App
 ```
 
-La configuración vive en `%APPDATA%\MsDosMemories\config.json`. La primera vez se crea a partir de `src/Emu.App/config.default.json`.
+La configuración vive en `%APPDATA%\MsDosMemories\config.json`. La variable de entorno `EMU_DATA_DIR` la cambia de carpeta, con
+todos los datos (para probar sin tocar los tuyos). La primera vez se crea a partir de `src/Emu.App/config.default.json`.
 
 El idioma se elige en **Archivo → Configuración → Idioma** (`language` en `config.json`: `Spanish` o `English`) y cambia al
 momento, sin reiniciar la máquina. En el código los textos se escriben en español: `T("...")` o `T($"... {valor}")` en C#
@@ -450,6 +451,18 @@ sus derivados, **Ejecutar sin depurar** (Ctrl+F5) no sirve con netcoredbg, que s
 «MS-DOS Memories (rápido, sin depurador)», que compila en Release y relanza la aplicación sola fuera del depurador, o la
 tarea «Ejecutar MS-DOS Memories (rápido, sin depurador)». La barra de estado
 avisa cuando el emulador es una compilación Debug o tiene el depurador conectado.
+
+### Paquete para Microsoft Store
+
+```powershell
+dotnet build installer/DosMemories.Msix -c Release
+```
+
+Deja en `artifacts/installer` el paquete `DosMemories-<versión>-x64.msix`, con .NET incluido. En la Store se llama **DOS
+Memories** y lleva otro icono, porque «MS-DOS» y su logotipo son marcas de Microsoft: es la configuración de compilación
+`Store`. También cambia que el primer arranque usa el idioma de Windows. La versión está en `Directory.Build.props`, y la
+identidad de la aplicación en Partner Center, en `installer/DosMemories.Msix/Store.props`. El paquete va sin firmar (lo
+firma la Store) y nunca incluye los disquetes de `disquetes/`.
 
 ### Publicar una versión
 

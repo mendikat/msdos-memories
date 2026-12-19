@@ -1,0 +1,68 @@
+<!-- Microsoft Store package (.msix) of DOS Memories, the Store edition of MS-DOS Memories (configuration Store: other
+     name and icon, see AppInfo.cs). It publishes the application self-contained, makes the icons (make-images.ps1),
+     indexes them with the texts (makepri) and packs everything (makeappx).
+     The package is not signed: the Store signs it. The identity is in Store.props.
+     Usage, from the repository root: dotnet build installer/DosMemories.Msix -c Release
+     Output: artifacts/installer/DosMemories-<version>-x64.msix -->
+<Project Sdk="Microsoft.Build.NoTargets/3.7.56">
+  <Import Project="Store.props" />
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AppDir>$(MSBuildThisFileDirectory)..\..\src\Emu.App\</AppDir>
+    <PublishDir>$(MSBuildThisFileDirectory)..\..\artifacts\publish\msix-x64\</PublishDir>
+    <WorkDir>$(MSBuildThisFileDirectory)obj\package\</WorkDir>
+    <InstallerDir>$(MSBuildThisFileDirectory)..\..\artifacts\installer\</InstallerDir>
+    <MsixFile>$(InstallerDir)DosMemories-$(Version)-x64.msix</MsixFile>
+    <!-- The Store wants four numbers with the last one at 0. -->
+    <MsixVersion>$(Version).0</MsixVersion>
+    <AppProperties>Configuration=Store;RuntimeIdentifier=win-x64;SelfContained=true;SatelliteResourceLanguages=es%3Ben;PublishDir=$(PublishDir)</AppProperties>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- makeappx and makepri -->
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2705" GeneratePathProperty="true" PrivateAssets="all" />
+  </ItemGroup>
+
+  <Target Name="BuildMsix" AfterTargets="Build">
+    <PropertyGroup>
+      <SdkTools>$(PkgMicrosoft_Windows_SDK_BuildTools)\bin\10.0.28000.0\x64\</SdkTools>
+    </PropertyGroup>
+
+    <!-- From scratch, so no file of an earlier build gets into the package. -->
+    <RemoveDir Directories="$(PublishDir);$(WorkDir)" />
+    <MakeDir Directories="$(InstallerDir)" />
+    <MSBuild Projects="$(AppDir)Emu.App.csproj" Targets="Restore" Properties="$(AppProperties);RestoreRun=1" />
+    <MSBuild Projects="$(AppDir)Emu.App.csproj" Targets="Publish" Properties="$(AppProperties)" />
+
+    <!-- The MS-DOS floppy disks of whoever builds it are copyrighted: they must never be in the package. -->
+    <ItemGroup>
+      <DiskImage Include="$(PublishDir)**\*.img;$(PublishDir)**\*.ima;$(PublishDir)disquetes\**\*" />
+    </ItemGroup>
+    <Error Condition="'@(DiskImage)' != ''" Text="Disk images in the Store package: @(DiskImage)" />
+
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)make-images.ps1&quot; -Icon &quot;$(AppDir)assets\store\dosmemories.ico&quot; -OutDir &quot;$(WorkDir)Images&quot;" />
+    <PropertyGroup>
+      <Manifest>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)AppxManifest.xml'))</Manifest>
+      <Manifest>$(Manifest.Replace('{IdentityName}', '$(StoreIdentityName)').Replace('{Publisher}', '$(StorePublisher)').Replace('{PublisherDisplayName}', '$(StorePublisherDisplayName)').Replace('{DisplayName}', '$(StoreDisplayName)').Replace('{Version}', '$(MsixVersion)'))</Manifest>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(WorkDir)AppxManifest.xml" Lines="$([MSBuild]::Escape($(Manifest)))" Overwrite="true" Encoding="UTF-8" />
+
+    <ItemGroup>
+      <StringFile Include="Strings\**\*.resw" />
+    </ItemGroup>
+    <Copy SourceFiles="@(StringFile)" DestinationFiles="@(StringFile->'$(WorkDir)Strings\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Exec Command="&quot;$(SdkTools)makepri.exe&quot; createconfig /cf ..\priconfig.xml /dq en-US /pv 10.0.0 /o" WorkingDirectory="$(WorkDir)" StandardOutputImportance="low" />
+    <!-- One resources.pri with everything: split packages are only for bundles. -->
+    <XmlPoke XmlInputPath="$(WorkDir)..\priconfig.xml" Query="/resources/packaging" Value="" />
+    <Exec Command="&quot;$(SdkTools)makepri.exe&quot; new /pr . /cf ..\priconfig.xml /mn AppxManifest.xml /of resources.pri /o" WorkingDirectory="$(WorkDir)" StandardOutputImportance="low" />
+
+    <!-- The texts are already in resources.pri; the rest joins the application, with the licences. -->
+    <ItemGroup>
+      <PackageFile Include="$(WorkDir)AppxManifest.xml;$(WorkDir)resources.pri;$(MSBuildThisFileDirectory)..\..\LICENSE" />
+      <PackageImage Include="$(WorkDir)Images\*.png" />
+    </ItemGroup>
+    <Copy SourceFiles="@(PackageFile)" DestinationFolder="$(PublishDir)" />
+    <Copy SourceFiles="@(PackageImage)" DestinationFolder="$(PublishDir)Images" />
+    <Exec Command="&quot;$(SdkTools)makeappx.exe&quot; pack /o /h SHA256 /d &quot;$(PublishDir.TrimEnd('\'))&quot; /p &quot;$(MsixFile)&quot;" StandardOutputImportance="low" />
+    <Message Importance="high" Text="$(MsixFile)" />
+  </Target>
+</Project>

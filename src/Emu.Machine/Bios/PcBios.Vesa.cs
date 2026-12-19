@@ -56,7 +56,7 @@ public sealed partial class PcBios
         foreach (var m in SvgaModes) list.AddRange([(byte)m.Number, (byte)(m.Number >> 8)]);
         list.AddRange([0xFF, 0xFF]);
         _vesaModeList = Emit([.. list]);
-        _vesaOem = Emit(_m.S3 != null ? [.. "S3 Incorporated. Trio64"u8, 0] : [.. "MS-DOS Memories SVGA"u8, 0]);
+        _vesaOem = Emit(_m.S3 != null ? [.. "S3 Incorporated. Trio64"u8, 0] : [.. System.Text.Encoding.ASCII.GetBytes(Emu.Core.AppInfo.Name + " SVGA"), 0]);
         _vesaVendor = Emit([.. "S3 Incorporated."u8, 0]);
         _vesaProduct = Emit([.. "Trio64"u8, 0]);
         _vesaRevision = Emit([.. "Rev 00"u8, 0]);
