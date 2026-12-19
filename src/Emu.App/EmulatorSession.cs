@@ -49,7 +49,7 @@ sealed class EmulatorSession : IDisposable
     /// </summary>
     public void InsertCd(string? path)
     {
-        if (CdDrive is not { } cd) throw new InvalidOperationException("El CD-ROM está desactivado.");
+        if (CdDrive is not { } cd) throw new InvalidOperationException(T("El CD-ROM está desactivado."));
         var image = path is null ? null : Iso9660Image.Open(path);
         Runner.Post(m => m.Redirector?.ChangeMedia(cd, image));
     }
@@ -65,10 +65,10 @@ sealed class EmulatorSession : IDisposable
             try { return new HostDrive(mount.Letter, ArchiveDrive.Prepare(mount.Path, ArchiveCache(dataDir)), mount.ReadOnly); }
             catch (Exception ex) when (IsMountError(ex) && ex is not IOException)
             {
-                throw new IOException($"no se pudo extraer {Path.GetFileName(mount.Path)} ({ex.Message})", ex);
+                throw new IOException(T($"no se pudo extraer {Path.GetFileName(mount.Path)} ({ex.Message})"), ex);
             }
         }
-        if (!Directory.Exists(mount.Path)) throw new DirectoryNotFoundException($"no existe {mount.Path}");
+        if (!Directory.Exists(mount.Path)) throw new DirectoryNotFoundException(T($"no existe {mount.Path}"));
         return new HostDrive(mount.Letter, mount.Path, mount.ReadOnly);
     }
 
@@ -111,16 +111,16 @@ sealed class EmulatorSession : IDisposable
 
     public static EmulatorSession Start(EmulatorConfig config, string dataDir)
     {
-        var profile = config.Active ?? throw new InvalidOperationException($"No existe la versión '{config.ActiveProfile}'.");
+        var profile = config.Active ?? throw new InvalidOperationException(T($"No existe la versión '{config.ActiveProfile}'."));
         string overlayDir = Path.Combine(dataDir, "overlays");
 
         var cpu = config.Machine.Cpu;
         string? warning = null;
         if (config.Ports.Com1.Mode == SerialMode.Mouse && config.Ports.Com2.Mode == SerialMode.Mouse)
-            throw new InvalidOperationException("Solo puede haber un ratón serie: cambia COM1 o COM2 en el menú Puertos.");
+            throw new InvalidOperationException(T("Solo puede haber un ratón serie: cambia COM1 o COM2 en el menú Puertos."));
         if (cpu > CpuModel.I80486)
         {
-            warning = $"{cpu} no está disponible: se usa un 80486.";
+            warning = T($"{cpu} no está disponible: se usa un 80486.");
             cpu = CpuModel.I80486;
         }
 
@@ -129,7 +129,7 @@ sealed class EmulatorSession : IDisposable
         if (config.Display.Adapter == Emu.Core.VideoAdapter.Tandy && blasterModel == Emu.Core.SoundBlasterModel.Sb16)
         {
             blasterModel = Emu.Core.SoundBlasterModel.SbPro2;
-            if (config.Sound.SoundBlaster) warning ??= "Con la Tandy no hay DMA de 16 bits: la Sound Blaster 16 funciona como una Pro 2.";
+            if (config.Sound.SoundBlaster) warning ??= T("Con la Tandy no hay DMA de 16 bits: la Sound Blaster 16 funciona como una Pro 2.");
         }
 
         // Los puertos del canal 5 son los del sonido de la Tandy: la Gravis Ultrasound pasa a uno de 8 bits
@@ -137,7 +137,7 @@ sealed class EmulatorSession : IDisposable
         if (config.Display.Adapter == Emu.Core.VideoAdapter.Tandy && gusDma == 5)
         {
             gusDma = config.Sound.SoundBlaster && config.Sound.BlasterDma == 3 ? 1 : 3;
-            if (config.Sound.Gus) warning ??= $"Con la Tandy no hay DMA 5: la Gravis Ultrasound usa el {gusDma}.";
+            if (config.Sound.Gus) warning ??= T($"Con la Tandy no hay DMA 5: la Gravis Ultrasound usa el {gusDma}.");
         }
 
         IBlockDevice? hd = null, fd = null;
@@ -166,7 +166,7 @@ sealed class EmulatorSession : IDisposable
                 try { drives.Add(OpenMount(mount, dataDir)); }
                 catch (Exception ex) when (IsMountError(ex))
                 {
-                    warning ??= $"{char.ToUpperInvariant(mount.Letter)}: no se monta: {ex.Message}";
+                    warning ??= T($"{char.ToUpperInvariant(mount.Letter)}: no se monta: {ex.Message}");
                 }
             }
             // CD-ROM: la unidad existe siempre (aunque esté vacía) para poder cambiar de disco en marcha
@@ -179,7 +179,7 @@ sealed class EmulatorSession : IDisposable
                     try { iso = Iso9660Image.Open(isoPath); }
                     catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
                     {
-                        warning ??= $"CD-ROM vacío: no se pudo abrir {Path.GetFileName(isoPath)} ({ex.Message})";
+                        warning ??= T($"CD-ROM vacío: no se pudo abrir {Path.GetFileName(isoPath)} ({ex.Message})");
                     }
                 }
                 cdDrive = HostDrive.CdRom(config.CdRom.ResolveLetter(config.Mounts.Select(m => m.Letter)), iso);
@@ -197,7 +197,7 @@ sealed class EmulatorSession : IDisposable
                 }
                 else if (drives.Count > 0)
                 {
-                    warning ??= "Con escritura directa no se modifica CONFIG.SYS: añade LASTDRIVE=Z para usar las unidades del anfitrión.";
+                    warning ??= T("Con escritura directa no se modifica CONFIG.SYS: añade LASTDRIVE=Z para usar las unidades del anfitrión.");
                 }
             }
 
@@ -226,7 +226,7 @@ sealed class EmulatorSession : IDisposable
                     AutoexecPatcher.SetBlaster(hd, sound.SoundBlaster ? AutoexecPatcher.BlasterLine(sound.BlasterPort, sound.BlasterIrq, sound.BlasterDma, blasterModel, sound.BlasterHighDma, sound.Mpu401) : null);
                     AutoexecPatcher.SetUltrasnd(hd, sound.Gus ? AutoexecPatcher.UltrasndLine(sound.GusPort, sound.GusIrq, gusDma) : null);
                 }
-                catch (IOException ex) { warning ??= $"No se pudo ajustar AUTOEXEC.BAT: {ex.Message}"; }
+                catch (IOException ex) { warning ??= T($"No se pudo ajustar AUTOEXEC.BAT: {ex.Message}"); }
             }
 
             var fonts = FontSet.Load(new[] { hd, fd }.OfType<IBlockDevice>(), Path.Combine(dataDir, "fonts"));
@@ -280,7 +280,7 @@ sealed class EmulatorSession : IDisposable
             string memory = cpu <= CpuModel.I80186 ? "640 KB" : $"{machine.Memory.RamSize / (1024 * 1024)} MB";
             string cpuName = cpu.ToString().TrimStart('I');
             string video = config.Display.Adapter == Emu.Core.VideoAdapter.Svga ? "" : $" · {config.Display.Adapter.ToString().ToUpperInvariant()}";
-            string description = $"{profile.DisplayName} · {cpuName} · {memory}{video} · fuente {fonts.Source}";
+            string description = T($"{profile.DisplayName} · {cpuName} · {memory}{video} · fuente {fonts.Source}");
             var session = new EmulatorSession(config, dataDir, new MachineRunner(machine), description, warning)
             {
                 FloppyPath = floppyPath,

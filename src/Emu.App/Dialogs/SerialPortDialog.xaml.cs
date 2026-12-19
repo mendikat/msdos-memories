@@ -11,8 +11,8 @@ public partial class SerialPortDialog : Window
     public SerialPortDialog(string name, SerialPortConfig current)
     {
         InitializeComponent();
-        Title = $"Puerto serie {name}";
-        HeaderText.Text = $"Qué hay conectado a {name}";
+        Title = T($"Puerto serie {name}");
+        HeaderText.Text = T($"Qué hay conectado a {name}");
         (current.Mode switch
         {
             SerialMode.None => NoneRadio,
@@ -63,7 +63,7 @@ public partial class SerialPortDialog : Window
             if (ModemListenBox.IsChecked == true)
             {
                 result.ListenPort = ParsePort(ModemPortBox.Text);
-                if (result.ListenPort is null) error = "El puerto TCP debe ser un número de 1 a 65535.";
+                if (result.ListenPort is null) error = T("El puerto TCP debe ser un número de 1 a 65535.");
             }
         }
         else if (NullModemRadio.IsChecked == true)
@@ -72,14 +72,14 @@ public partial class SerialPortDialog : Window
             if (ListenRadio.IsChecked == true)
             {
                 result.ListenPort = ParsePort(ListenPortBox.Text);
-                if (result.ListenPort is null) error = "El puerto TCP debe ser un número de 1 a 65535.";
+                if (result.ListenPort is null) error = T("El puerto TCP debe ser un número de 1 a 65535.");
             }
             else
             {
                 result.Host = HostBox.Text.Trim();
                 result.Port = ParsePort(PortBox.Text) ?? 0;
-                if (result.Host.Length == 0) error = "Escribe el nombre o la IP del otro equipo.";
-                else if (result.Port == 0) error = "El puerto TCP debe ser un número de 1 a 65535.";
+                if (result.Host.Length == 0) error = T("Escribe el nombre o la IP del otro equipo.");
+                else if (result.Port == 0) error = T("El puerto TCP debe ser un número de 1 a 65535.");
             }
         }
         else result.Mode = SerialMode.Empty;

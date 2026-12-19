@@ -2,27 +2,32 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using Emu.Config;
+using Emu.Core;
 using Emu.Core.X86;
 using Emu.Storage;
 using Microsoft.Win32;
 
 namespace Emu.App.Dialogs;
 
-/// <summary>Configuración de la máquina, los perfiles (versiones de DOS) y el modo de escritura de los discos.</summary>
+/// <summary>Configuración de la máquina, los perfiles (versiones de DOS), el modo de escritura de los discos y el idioma.</summary>
 public partial class SettingsWindow : Window
 {
     /// <summary>Velocidades de referencia (instrucciones por milisegundo, aproximadas a las de la época).</summary>
     static readonly (string Name, int Value)[] SpeedPresets =
     [
-        ("IBM PC/XT 8088 a 4,77 MHz", 330),
-        ("PC/AT 286 a 12 MHz", 1500),
-        ("386SX a 16 MHz", 3000),
-        ("386DX a 33 MHz", 8000),
-        ("386DX a 40 MHz", 10000),
-        ("486DX2 a 66 MHz", 20000),
-        ("486DX4 a 100 MHz (si el PC da abasto)", 30000),
-        ("Personalizada", 0),
+        (N("IBM PC/XT 8088 a 4,77 MHz"), 330),
+        (N("PC/AT 286 a 12 MHz"), 1500),
+        (N("386SX a 16 MHz"), 3000),
+        (N("386DX a 33 MHz"), 8000),
+        (N("386DX a 40 MHz"), 10000),
+        (N("486DX2 a 66 MHz"), 20000),
+        (N("486DX4 a 100 MHz (si el PC da abasto)"), 30000),
+        (N("Personalizada"), 0),
     ];
+
+    /// <summary>Cada idioma, con su propio nombre.</summary>
+    static readonly (UiLanguage Language, string Name)[] Languages =
+        [(UiLanguage.Spanish, "Español"), (UiLanguage.English, "English")];
 
     sealed class ProfileItem(string key, DosProfile profile)
     {
@@ -42,7 +47,7 @@ public partial class SettingsWindow : Window
         // Se trabaja sobre una copia: Cancelar no cambia nada
         Config = ConfigStore.Deserialize(ConfigStore.Serialize(config));
         _disksDir = Path.Combine(dataDir, "discos");
-        OverlayDirText.Text = $"Carpeta de los overlays: {Path.Combine(dataDir, "overlays")}";
+        OverlayDirText.Text = T($"Carpeta de los overlays: {Path.Combine(dataDir, "overlays")}");
         LoadMachine();
         LoadProfiles(Config.ActiveProfile);
         (Config.WriteMode switch
@@ -51,6 +56,8 @@ public partial class SettingsWindow : Window
             DiskWriteMode.Discard => ModeDiscard,
             _ => ModeOverlay,
         }).IsChecked = true;
+        foreach (var (language, name) in Languages)
+            LanguageBox.Items.Add(new ComboBoxItem { Content = name, Tag = language, IsSelected = language == Config.Language });
         if (showVersions || addVersion) Tabs.SelectedItem = VersionsTab;
         if (addVersion) Loaded += (_, _) => AddVersion();
     }
@@ -72,7 +79,7 @@ public partial class SettingsWindow : Window
         if (MemoryBox.SelectedIndex < 0) MemoryBox.SelectedIndex = 5; // 32 MB
 
         foreach (var (name, value) in SpeedPresets)
-            SpeedBox.Items.Add(new ComboBoxItem { Content = value > 0 ? $"{name}  ({value:N0})" : name, Tag = value });
+            SpeedBox.Items.Add(new ComboBoxItem { Content = value > 0 ? T($"{T(name)}  ({value:N0})") : T(name), Tag = value });
         SpeedText.Text = Config.Machine.CyclesPerMs.ToString();
         FourDosBox.IsChecked = Config.Machine.Use4Dos;
         SelectSpeedPreset(Config.Machine.CyclesPerMs);
@@ -85,8 +92,8 @@ public partial class SettingsWindow : Window
         CpuModel.I8086 => "8086 (PC/XT)",
         CpuModel.I80186 => "80186",
         CpuModel.I80286 => "80286 (PC/AT)",
-        CpuModel.I80386 => "80386 (modo protegido, V86, paginación)",
-        _ => "80486 (sin coprocesador: BSWAP, XADD, CMPXCHG)",
+        CpuModel.I80386 => T("80386 (modo protegido, V86, paginación)"),
+        _ => T("80486 (sin coprocesador: BSWAP, XADD, CMPXCHG)"),
     };
 
     void SelectSpeedPreset(int value)
@@ -118,9 +125,9 @@ public partial class SettingsWindow : Window
         if (MemoryHint is null || CpuBox.SelectedItem is not ComboBoxItem { Tag: CpuModel cpu }) return;
         MemoryHint.Text = cpu switch
         {
-            <= CpuModel.I80186 => "El 8086/80186 solo direcciona 1 MB: se usan 640 KB de memoria convencional.",
-            CpuModel.I80286 => "El 286 direcciona hasta 16 MB.",
-            _ => "Por encima de 1 MB es memoria extendida (XMS con HIMEM.SYS, EMS con EMM386).",
+            <= CpuModel.I80186 => T("El 8086/80186 solo direcciona 1 MB: se usan 640 KB de memoria convencional."),
+            CpuModel.I80286 => T("El 286 direcciona hasta 16 MB."),
+            _ => T("Por encima de 1 MB es memoria extendida (XMS con HIMEM.SYS, EMS con EMM386)."),
         };
         MemoryBox.IsEnabled = cpu > CpuModel.I80186;
     }
@@ -164,9 +171,9 @@ public partial class SettingsWindow : Window
     void UpdateHardDiskInfo()
     {
         string path = HardDiskPath.Text.Trim();
-        HardDiskInfo.Text = path.Length == 0 ? "Sin disco duro: arranca desde el primer disquete de la lista."
-            : File.Exists(path) ? $"Imagen de {new FileInfo(path).Length / (1024.0 * 1024):N1} MB"
-            : "⚠ No existe ese fichero.";
+        HardDiskInfo.Text = path.Length == 0 ? T("Sin disco duro: arranca desde el primer disquete de la lista.")
+            : File.Exists(path) ? T($"Imagen de {new FileInfo(path).Length / (1024.0 * 1024):N1} MB")
+            : T("⚠ No existe ese fichero.");
     }
 
     void ProfileName_TextChanged(object sender, TextChangedEventArgs e)
@@ -203,9 +210,9 @@ public partial class SettingsWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Imagen de la nueva versión (disco duro, o disquetes de arranque o instalación)",
+            Title = T("Imagen de la nueva versión (disco duro, o disquetes de arranque o instalación)"),
             Multiselect = true,
-            Filter = "Imágenes de disco (*.img;*.ima;*.hdd;*.vfd)|*.img;*.ima;*.hdd;*.vfd|Todos (*.*)|*.*",
+            Filter = T("Imágenes de disco (*.img;*.ima;*.hdd;*.vfd)|*.img;*.ima;*.hdd;*.vfd|Todos (*.*)|*.*"),
         };
         if (Selected?.Profile.HardDisk is { } current && Path.GetDirectoryName(current) is { } dir && Directory.Exists(dir))
             dialog.InitialDirectory = dir;
@@ -242,7 +249,7 @@ public partial class SettingsWindow : Window
         string key = UniqueKey(item.Key);
         Config.Profiles[key] = new DosProfile
         {
-            DisplayName = item.Profile.DisplayName + " (copia)",
+            DisplayName = item.Profile.DisplayName + T(" (copia)"),
             HardDisk = item.Profile.HardDisk,
             Floppies = [.. item.Profile.Floppies],
             BootFromFloppy = item.Profile.BootFromFloppy,
@@ -255,10 +262,10 @@ public partial class SettingsWindow : Window
         if (Selected is not { } item) return;
         if (Config.Profiles.Count <= 1)
         {
-            MessageDialog.Show(this, "Tiene que quedar al menos una versión.", "Versiones", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageDialog.Show(this, T("Tiene que quedar al menos una versión."), T("Versiones"), MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        if (MessageDialog.Show(this, $"¿Eliminar la versión «{item}»? Las imágenes de disco no se borran.", "Versiones",
+        if (MessageDialog.Show(this, T($"¿Eliminar la versión «{item}»? Las imágenes de disco no se borran."), T("Versiones"),
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         Config.Profiles.Remove(item.Key);
         if (Config.ActiveProfile == item.Key) Config.ActiveProfile = Config.Profiles.Keys.First();
@@ -276,8 +283,8 @@ public partial class SettingsWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Imagen de disco duro",
-            Filter = "Imágenes de disco (*.img;*.ima;*.hdd)|*.img;*.ima;*.hdd|Todos (*.*)|*.*",
+            Title = T("Imagen de disco duro"),
+            Filter = T("Imágenes de disco (*.img;*.ima;*.hdd)|*.img;*.ima;*.hdd|Todos (*.*)|*.*"),
         };
         if (File.Exists(HardDiskPath.Text)) dialog.InitialDirectory = Path.GetDirectoryName(HardDiskPath.Text);
         if (dialog.ShowDialog(this) == true) HardDiskPath.Text = dialog.FileName;
@@ -293,9 +300,9 @@ public partial class SettingsWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Imágenes de disquete",
+            Title = T("Imágenes de disquete"),
             Multiselect = true,
-            Filter = "Imágenes de disquete (*.img;*.ima;*.vfd)|*.img;*.ima;*.vfd|Todos (*.*)|*.*",
+            Filter = T("Imágenes de disquete (*.img;*.ima;*.vfd)|*.img;*.ima;*.vfd|Todos (*.*)|*.*"),
         };
         if (dialog.ShowDialog(this) != true) return;
         foreach (string f in dialog.FileNames.Order(StringComparer.OrdinalIgnoreCase)) FloppyList.Items.Add(f);
@@ -325,7 +332,7 @@ public partial class SettingsWindow : Window
     {
         if (!int.TryParse(SpeedText.Text, out int speed) || speed < 100)
         {
-            ErrorText.Text = "La velocidad debe ser un número de al menos 100.";
+            ErrorText.Text = T("La velocidad debe ser un número de al menos 100.");
             return;
         }
         Config.Machine.Cpu = (CpuModel)((ComboBoxItem)CpuBox.SelectedItem).Tag;
@@ -335,12 +342,13 @@ public partial class SettingsWindow : Window
         Config.WriteMode = ModeWriteThrough.IsChecked == true ? DiskWriteMode.WriteThrough
             : ModeDiscard.IsChecked == true ? DiskWriteMode.Discard
             : DiskWriteMode.Overlay;
+        Config.Language = (UiLanguage)((ComboBoxItem)LanguageBox.SelectedItem).Tag;
         if (Selected is { } item) Config.ActiveProfile = item.Key;
 
         var problems = ConfigStore.Validate(Config);
         if (problems.Count > 0 && MessageDialog.Show(this,
-                "Hay problemas en la configuración:\n\n• " + string.Join("\n• ", problems) + "\n\n¿Guardar de todos modos?",
-                "Configuración", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                T("Hay problemas en la configuración:\n\n• ") + string.Join("\n• ", problems) + T("\n\n¿Guardar de todos modos?"),
+                T("Configuración"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             return;
         DialogResult = true;
     }

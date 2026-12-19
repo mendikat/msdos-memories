@@ -25,15 +25,15 @@ public partial class NewDiskDialog : Window
         var sources = installSources?.Where(p => p.Value.Floppies.Count > 0).ToList();
         if (sources is { Count: > 0 })
         {
-            Title = "Instalar MS-DOS en un disco nuevo";
-            HeaderText.Text = "Instalar MS-DOS en un disco duro nuevo";
-            OkButton.Content = "Crear e instalar";
+            Title = T("Instalar MS-DOS en un disco nuevo");
+            HeaderText.Text = T("Instalar MS-DOS en un disco duro nuevo");
+            OkButton.Content = T("Crear e instalar");
             SourcePanel.Visibility = Visibility.Visible;
             foreach (var (key, profile) in sources)
-                SourceBox.Items.Add(new ComboBoxItem { Content = $"{profile.DisplayName}  ({profile.Floppies.Count} disquetes)", Tag = key });
+                SourceBox.Items.Add(new ComboBoxItem { Content = T($"{profile.DisplayName}  ({profile.Floppies.Count} disquetes)"), Tag = key });
             SourceBox.SelectedIndex = 0;
-            InfoText.Text = "Se crea el disco vacío y una versión nueva que arranca desde el disco 1 de instalación. " +
-                            "Cuando el programa de instalación pida otro disco, cámbialo en el menú Unidades → A: disquete.";
+            InfoText.Text = T("Se crea el disco vacío y una versión nueva que arranca desde el disco 1 de instalación. " +
+                            "Cuando el programa de instalación pida otro disco, cámbialo en el menú Unidades → A: disquete.");
         }
         SourceBox.SelectionChanged += (_, _) => SuggestPath();
         SuggestPath();
@@ -57,8 +57,8 @@ public partial class NewDiskDialog : Window
     {
         var dialog = new SaveFileDialog
         {
-            Title = "Nueva imagen de disco duro",
-            Filter = "Imágenes de disco (*.img)|*.img",
+            Title = T("Nueva imagen de disco duro"),
+            Filter = T("Imágenes de disco (*.img)|*.img"),
             FileName = Path.GetFileName(PathBox.Text),
             InitialDirectory = Path.GetDirectoryName(PathBox.Text),
             OverwritePrompt = false,
@@ -71,7 +71,7 @@ public partial class NewDiskDialog : Window
         string path = PathBox.Text.Trim();
         try
         {
-            if (File.Exists(path)) throw new IOException("Ya existe un fichero con ese nombre.");
+            if (File.Exists(path)) throw new IOException(T("Ya existe un fichero con ese nombre."));
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
             DiskMaintenance.CreateBlankHardDisk(path, (int)((ComboBoxItem)SizeBox.SelectedItem).Tag);
             CreatedPath = path;

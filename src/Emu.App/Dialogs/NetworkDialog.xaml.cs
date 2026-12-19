@@ -22,8 +22,8 @@ public partial class NetworkDialog : Window
         HostBox.Text = current.Host ?? "";
         PortBox.Text = current.Port.ToString();
         var addresses = LocalAddresses();
-        AddressText.Text = addresses.Count == 0 ? "Este equipo no está conectado a ninguna red."
-            : $"Los demás se unen a {string.Join(" o ", addresses)}";
+        AddressText.Text = addresses.Count == 0 ? T("Este equipo no está conectado a ninguna red.")
+            : T($"Los demás se unen a {string.Join(T(" o "), addresses)}");
         _loaded = true;
         Update();
     }
@@ -65,8 +65,8 @@ public partial class NetworkDialog : Window
             Host = HostBox.Text.Trim() is { Length: > 0 } host ? host : null,
             Port = int.TryParse(PortBox.Text.Trim(), out int port) ? port : 0,
         };
-        string? error = result.Mode == NetworkMode.Join && result.Host is null ? "Escribe el nombre o la IP del equipo que ha abierto la partida."
-            : result.Port is < 1 or > 65535 ? "El puerto UDP debe ser un número de 1 a 65535." : null;
+        string? error = result.Mode == NetworkMode.Join && result.Host is null ? T("Escribe el nombre o la IP del equipo que ha abierto la partida.")
+            : result.Port is < 1 or > 65535 ? T("El puerto UDP debe ser un número de 1 a 65535.") : null;
         if (error != null)
         {
             ErrorText.Text = error;

@@ -31,7 +31,7 @@ public static class WindowsInstaller
     /// </summary>
     public static Result Install(IBlockDevice disk, string sourceDirectory)
     {
-        var volume = FatVolume.Open(disk) ?? throw new InvalidOperationException("El disco C: no tiene un volumen FAT legible.");
+        var volume = FatVolume.Open(disk) ?? throw new InvalidOperationException(T("El disco C: no tiene un volumen FAT legible."));
 
         var skipped = new List<string>();
         var pending = new List<(string Source, string Target)>();
@@ -40,13 +40,13 @@ public static class WindowsInstaller
         long needed = pending.Sum(p => new FileInfo(p.Source).Length) + 512 * 1024;
         if (volume.FreeBytes < needed)
             throw new InvalidOperationException(
-                $"No cabe Windows en C:: hacen falta {needed / (1024 * 1024.0):F1} MB libres y hay {volume.FreeBytes / (1024 * 1024.0):F1} MB.");
+                T($"No cabe Windows en C:: hacen falta {needed / (1024 * 1024.0):F1} MB libres y hay {volume.FreeBytes / (1024 * 1024.0):F1} MB."));
 
         foreach (var (source, target) in pending)
         {
             string parent = target[..target.LastIndexOf('\\')];
-            if (!volume.CreateDirectory(parent)) throw new InvalidOperationException($"No se pudo crear C:{parent}.");
-            if (!volume.WriteFile(target, File.ReadAllBytes(source))) throw new InvalidOperationException($"No se pudo copiar C:{target}.");
+            if (!volume.CreateDirectory(parent)) throw new InvalidOperationException(T($"No se pudo crear C:{parent}."));
+            if (!volume.WriteFile(target, File.ReadAllBytes(source))) throw new InvalidOperationException(T($"No se pudo copiar C:{target}."));
         }
         volume.CreateDirectory(TargetDirectory);
         volume.CreateDirectory(TargetDirectory + @"\TEMP");
@@ -73,9 +73,9 @@ public static class WindowsInstaller
     /// </summary>
     public static SetupStage StageSetup(IBlockDevice disk, IReadOnlyDictionary<string, byte[]> files, Action<string, double>? progress = null)
     {
-        var volume = FatVolume.Open(disk) ?? throw new InvalidOperationException("El disco C: no tiene un volumen FAT legible.");
+        var volume = FatVolume.Open(disk) ?? throw new InvalidOperationException(T("El disco C: no tiene un volumen FAT legible."));
         string setup = SetupPrograms.FirstOrDefault(files.ContainsKey)
-            ?? throw new InvalidOperationException("No está el programa de instalación (SETUP.EXE o INSTALAR.EXE): no parecen los discos de Windows.");
+            ?? throw new InvalidOperationException(T("No está el programa de instalación (SETUP.EXE o INSTALAR.EXE): no parecen los discos de Windows."));
         // Los nombres que no son 8.3 (un LÉEME de la descarga, p. ej.) no son del instalador: se omiten
         files = files.Where(f => IsShortName(f.Key)).ToDictionary(StringComparer.OrdinalIgnoreCase);
 
@@ -85,14 +85,14 @@ public static class WindowsInstaller
         long needed = pending.Sum(f => (long)f.Value.Length) + 20L * 1024 * 1024; // y lo que ocupará Windows instalado
         if (volume.FreeBytes < needed)
             throw new InvalidOperationException(
-                $"No cabe en C:: hacen falta unos {needed / (1024 * 1024.0):F0} MB libres (los disquetes y Windows instalado) y hay {volume.FreeBytes / (1024 * 1024.0):F1} MB.");
+                T($"No cabe en C:: hacen falta unos {needed / (1024 * 1024.0):F0} MB libres (los disquetes y Windows instalado) y hay {volume.FreeBytes / (1024 * 1024.0):F1} MB."));
 
-        if (!volume.CreateDirectory(SetupDirectory)) throw new InvalidOperationException($"No se pudo crear C:{SetupDirectory}.");
+        if (!volume.CreateDirectory(SetupDirectory)) throw new InvalidOperationException(T($"No se pudo crear C:{SetupDirectory}."));
         long total = Math.Max(1, pending.Sum(f => (long)f.Value.Length)), done = 0;
         foreach (var (name, data) in pending)
         {
             progress?.Invoke(name, (double)done / total);
-            if (!volume.WriteFile($@"{SetupDirectory}\{name}", data)) throw new InvalidOperationException($"No se pudo copiar {name} a C:{SetupDirectory}.");
+            if (!volume.WriteFile($@"{SetupDirectory}\{name}", data)) throw new InvalidOperationException(T($"No se pudo copiar {name} a C:{SetupDirectory}."));
             done += data.Length;
         }
 
@@ -185,6 +185,6 @@ public static class WindowsInstaller
         byte[] bytes = Encoding.Latin1.GetBytes(string.Join("\r\n", lines) + "\r\n");
         bool exists = volume.ListDirectory(@"\")!.Any(e => e.Name.Equals(path.TrimStart('\\'), StringComparison.OrdinalIgnoreCase));
         if (!(exists ? volume.OverwriteFile(path, bytes) : volume.WriteFile(path, bytes)))
-            throw new InvalidOperationException($"No se pudo actualizar {path.TrimStart('\\')}.");
+            throw new InvalidOperationException(T($"No se pudo actualizar {path.TrimStart('\\')}."));
     }
 }

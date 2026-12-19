@@ -29,7 +29,7 @@ public static partial class FloppySetImporter
     /// </summary>
     public static FloppySet Import(IReadOnlyList<string> sources, string destinationRoot)
     {
-        if (sources.Count == 0) throw new ArgumentException("No se ha indicado ningún fichero.", nameof(sources));
+        if (sources.Count == 0) throw new ArgumentException(T("No se ha indicado ningún fichero."), nameof(sources));
         string first = sources[0].TrimEnd('\\', '/');
         string label = System.IO.Directory.Exists(first) ? Path.GetFileName(first) : Path.GetFileNameWithoutExtension(first);
         if (sources.Count > 1) label = Path.GetFileName(Path.GetDirectoryName(Path.GetFullPath(sources[0]))) ?? label;
@@ -48,7 +48,7 @@ public static partial class FloppySetImporter
                 else if (IsFloppySize(new FileInfo(source).Length)) images.Add(CopyTo(directory, Path.GetFileName(source), File.OpenRead(source)));
             }
             if (images.Count == 0)
-                throw new InvalidDataException("No hay ninguna imagen de disquete (de 160 KB a 2,88 MB) en lo que se ha elegido.");
+                throw new InvalidDataException(T("No hay ninguna imagen de disquete (de 160 KB a 2,88 MB) en lo que se ha elegido."));
             images.Sort(NaturalCompare);
             return new FloppySet(displayName, version, language, directory, images);
         }
@@ -129,30 +129,30 @@ public static partial class FloppySetImporter
 
     static string TranslateLanguage(string english) => english.ToLowerInvariant() switch
     {
-        "spanish" => "español",
-        "english" => "inglés",
-        "french" => "francés",
-        "german" => "alemán",
-        "italian" => "italiano",
-        "dutch" => "neerlandés",
-        "portuguese" => "portugués",
-        "brazilian-portuguese" => "portugués de Brasil",
-        "swedish" => "sueco",
-        "russian" => "ruso",
-        "thai" => "tailandés",
-        "japanese" => "japonés",
-        "korean" => "coreano",
-        "chinese" => "chino",
-        "danish" => "danés",
-        "norwegian" => "noruego",
-        "finnish" => "finés",
-        "polish" => "polaco",
-        "czech" => "checo",
-        "hungarian" => "húngaro",
-        "turkish" => "turco",
-        "greek" => "griego",
-        "hebrew" => "hebreo",
-        "arabic" => "árabe",
+        "spanish" => T("español"),
+        "english" => T("inglés"),
+        "french" => T("francés"),
+        "german" => T("alemán"),
+        "italian" => T("italiano"),
+        "dutch" => T("neerlandés"),
+        "portuguese" => T("portugués"),
+        "brazilian-portuguese" => T("portugués de Brasil"),
+        "swedish" => T("sueco"),
+        "russian" => T("ruso"),
+        "thai" => T("tailandés"),
+        "japanese" => T("japonés"),
+        "korean" => T("coreano"),
+        "chinese" => T("chino"),
+        "danish" => T("danés"),
+        "norwegian" => T("noruego"),
+        "finnish" => T("finés"),
+        "polish" => T("polaco"),
+        "czech" => T("checo"),
+        "hungarian" => T("húngaro"),
+        "turkish" => T("turco"),
+        "greek" => T("griego"),
+        "hebrew" => T("hebreo"),
+        "arabic" => T("árabe"),
         _ => english,
     };
 

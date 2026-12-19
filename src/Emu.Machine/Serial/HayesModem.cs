@@ -126,7 +126,7 @@ public sealed class HayesModem : ISerialPeer, IDisposable
     {
         if (ListenPort is not { } port || _acceptor != null || ListenError != null) return;
         try { _acceptor = new TcpAcceptor(port); }
-        catch (System.Net.Sockets.SocketException ex) { ListenError = $"no se pudo escuchar en el puerto {port}: {ex.Message}"; }
+        catch (System.Net.Sockets.SocketException ex) { ListenError = T($"no se pudo escuchar en el puerto {port}: {ex.Message}"); }
     }
 
     public bool TryReceive(out byte value) => _toPc.TryDequeue(out value);

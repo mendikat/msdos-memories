@@ -13,4 +13,7 @@
     <!-- Reproductor de CD de audio para DOS (fuente: tools/dos/cdplay.js) -->
     <EmbeddedResource Include="Dos\CDPLAY.COM" LogicalName="Emu.Machine.Dos.CDPLAY.COM" />
   </ItemGroup>
+  <ItemGroup>
+    <Using Include="Emu.Core.Lang" Static="true" />
+  </ItemGroup>
 </Project>

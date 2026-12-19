@@ -55,7 +55,7 @@ public sealed class NullModemLink : ISerialPeer, IDisposable
         {
             link.Poll();
             if (!link.IsClosed) return;
-            Problem = link.Error is { } error ? $"no se pudo conectar con {Host}:{Port}: {error}" : "conexión cerrada";
+            Problem = link.Error is { } error ? T($"no se pudo conectar con {Host}:{Port}: {error}") : T("conexión cerrada");
             link.Dispose();
             _link = null;
             _retryAt = nowMs + RetryMs;
@@ -68,7 +68,7 @@ public sealed class NullModemLink : ISerialPeer, IDisposable
                 try { _acceptor = new TcpAcceptor(listen); Problem = null; }
                 catch (System.Net.Sockets.SocketException ex)
                 {
-                    Problem = $"no se pudo escuchar en el puerto {listen}: {ex.Message}";
+                    Problem = T($"no se pudo escuchar en el puerto {listen}: {ex.Message}");
                     _retryAt = nowMs + RetryMs;
                 }
             }

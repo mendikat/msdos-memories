@@ -68,7 +68,7 @@ public sealed class TcpLink : IDisposable
             }
             else
             {
-                Error = task.Exception?.InnerException?.Message ?? "tiempo agotado";
+                Error = task.Exception?.InnerException?.Message ?? T("tiempo agotado");
                 IsClosed = true;
             }
         }

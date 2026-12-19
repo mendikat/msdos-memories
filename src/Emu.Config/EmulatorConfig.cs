@@ -14,6 +14,9 @@ public sealed class EmulatorConfig
     /// <summary>Un perfil por versión de MS-DOS.</summary>
     public Dictionary<string, DosProfile> Profiles { get; set; } = new();
 
+    /// <summary>Idioma de los menús, los diálogos y los avisos.</summary>
+    public UiLanguage Language { get; set; } = UiLanguage.Spanish;
+
     public MachineConfig Machine { get; set; } = new();
 
     public DisplayConfig Display { get; set; } = new();
@@ -244,5 +247,5 @@ public sealed class DriveMount
     [JsonIgnore]
     public bool IsArchive => System.IO.File.Exists(Path) && Emu.Storage.ArchiveDrive.IsArchive(Path);
 
-    public override string ToString() => $"{Letter}: → {Path}{(ReadOnly ? " (solo lectura)" : "")}";
+    public override string ToString() => $"{Letter}: → {Path}{(ReadOnly ? T(" (solo lectura)") : "")}";
 }

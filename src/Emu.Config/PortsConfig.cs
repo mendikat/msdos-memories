@@ -20,11 +20,11 @@ public sealed class InputConfig
     public static readonly (string Id, string Name)[] PadButtons =
     [
         ("A", "A"), ("B", "B"), ("X", "X"), ("Y", "Y"),
-        ("Up", "Cruceta arriba"), ("Down", "Cruceta abajo"), ("Left", "Cruceta izquierda"), ("Right", "Cruceta derecha"),
-        ("Start", "Start (Menú)"), ("Back", "Back (Vista)"),
-        ("LB", "Botón superior izquierdo (LB)"), ("RB", "Botón superior derecho (RB)"),
-        ("LT", "Gatillo izquierdo (LT)"), ("RT", "Gatillo derecho (RT)"),
-        ("LS", "Pulsar el stick izquierdo"), ("RS", "Pulsar el stick derecho"),
+        ("Up", N("Cruceta arriba")), ("Down", N("Cruceta abajo")), ("Left", N("Cruceta izquierda")), ("Right", N("Cruceta derecha")),
+        ("Start", N("Start (Menú)")), ("Back", N("Back (Vista)")),
+        ("LB", N("Botón superior izquierdo (LB)")), ("RB", N("Botón superior derecho (RB)")),
+        ("LT", N("Gatillo izquierdo (LT)")), ("RT", N("Gatillo derecho (RT)")),
+        ("LS", N("Pulsar el stick izquierdo")), ("RS", N("Pulsar el stick derecho")),
     ];
 
     public static Dictionary<string, string> DefaultPadKeys() => new()
@@ -62,11 +62,11 @@ public sealed class SerialPortConfig
 
     public override string ToString() => Mode switch
     {
-        SerialMode.None => "no instalado",
-        SerialMode.Empty => "sin nada conectado",
-        SerialMode.Mouse => "ratón serie",
-        SerialMode.Modem => ListenPort is { } p ? $"módem (escucha en el puerto {p})" : "módem",
-        SerialMode.NullModem => ListenPort is { } p ? $"null-modem (escucha en el puerto {p})" : $"null-modem → {Host}:{Port}",
+        SerialMode.None => T("no instalado"),
+        SerialMode.Empty => T("sin nada conectado"),
+        SerialMode.Mouse => T("ratón serie"),
+        SerialMode.Modem => ListenPort is { } p ? T($"módem (escucha en el puerto {p})") : T("módem"),
+        SerialMode.NullModem => ListenPort is { } p ? T($"null-modem (escucha en el puerto {p})") : $"null-modem → {Host}:{Port}",
         _ => Mode.ToString(),
     };
 }
@@ -125,9 +125,9 @@ public sealed class NetworkConfig
 
     public override string ToString() => Mode switch
     {
-        NetworkMode.Host => $"partida en este equipo, puerto {Port}",
-        NetworkMode.Join => $"unido a {Host}:{Port}",
-        _ => "sin red",
+        NetworkMode.Host => T($"partida en este equipo, puerto {Port}"),
+        NetworkMode.Join => T($"unido a {Host}:{Port}"),
+        _ => T("sin red"),
     };
 }
 

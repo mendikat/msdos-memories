@@ -101,7 +101,7 @@ public sealed class FileBlockDevice : IBlockDevice
 
     public void Write(long lba, ReadOnlySpan<byte> buffer)
     {
-        if (IsReadOnly) throw new IOException($"{Name} es de solo lectura.");
+        if (IsReadOnly) throw new IOException(T($"{Name} es de solo lectura."));
         CheckRange(lba, buffer.Length);
         _file.Position = lba * IBlockDevice.SectorSize;
         _file.Write(buffer);

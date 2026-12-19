@@ -46,20 +46,20 @@ public partial class MessageDialog : Window
         switch (buttons)
         {
             case MessageBoxButton.OK:
-                AddButton("Aceptar", MessageBoxResult.OK, isDefault: true, isCancel: true);
+                AddButton(T("Aceptar"), MessageBoxResult.OK, isDefault: true, isCancel: true);
                 break;
             case MessageBoxButton.OKCancel:
-                AddButton("Aceptar", MessageBoxResult.OK, isDefault: true);
-                AddButton("Cancelar", MessageBoxResult.Cancel, isCancel: true);
+                AddButton(T("Aceptar"), MessageBoxResult.OK, isDefault: true);
+                AddButton(T("Cancelar"), MessageBoxResult.Cancel, isCancel: true);
                 break;
             case MessageBoxButton.YesNo:
-                AddButton("Sí", MessageBoxResult.Yes, isDefault: true);
-                AddButton("No", MessageBoxResult.No, isCancel: true);
+                AddButton(T("Sí"), MessageBoxResult.Yes, isDefault: true);
+                AddButton(T("No"), MessageBoxResult.No, isCancel: true);
                 break;
             default:
-                AddButton("Sí", MessageBoxResult.Yes, isDefault: true);
-                AddButton("No", MessageBoxResult.No);
-                AddButton("Cancelar", MessageBoxResult.Cancel, isCancel: true);
+                AddButton(T("Sí"), MessageBoxResult.Yes, isDefault: true);
+                AddButton(T("No"), MessageBoxResult.No);
+                AddButton(T("Cancelar"), MessageBoxResult.Cancel, isCancel: true);
                 break;
         }
     }

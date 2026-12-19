@@ -55,13 +55,13 @@ sealed class MidiOutput : IMidiOutput, IDisposable
             {
                 int index = Devices().ToList().IndexOf(name);
                 if (index >= 0) id = (uint)index;
-                else Error = $"No está el dispositivo MIDI «{name}»: se usa el de Windows.";
+                else Error = T($"No está el dispositivo MIDI «{name}»: se usa el de Windows.");
             }
             int result = midiOutOpen(out _device, id, IntPtr.Zero, IntPtr.Zero, 0);
             if (result != 0)
             {
                 _device = IntPtr.Zero;
-                Error = $"No se pudo abrir el dispositivo MIDI {(id == MidiMapper ? "de Windows" : $"«{name}»")} (error {result}).";
+                Error = T($"No se pudo abrir el dispositivo MIDI {(id == MidiMapper ? T("de Windows") : $"«{name}»")} (error {result}).");
             }
             DeviceName = id == MidiMapper ? null : name;
         }

@@ -1,7 +1,8 @@
 <Window x:Class="Emu.App.Dialogs.PadKeysDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Mando: botones y teclas"
+        xmlns:l="clr-namespace:Emu.App"
+        Title="{l:Tr 'Mando: botones y teclas'}"
         SizeToContent="WidthAndHeight" ResizeMode="NoResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner">
     <Grid>
@@ -13,10 +14,10 @@
         <StackPanel Margin="24,20,24,20" Width="520">
             <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                 <TextBlock Style="{StaticResource Glyph}" Text="&#xE7FC;" FontSize="20" Margin="0,0,10,0" Foreground="{StaticResource IconGreen}" />
-                <TextBlock Text="Qué hace cada botón del mando" FontSize="16" FontWeight="SemiBold" />
+                <TextBlock Text="{l:Tr 'Qué hace cada botón del mando'}" FontSize="16" FontWeight="SemiBold" />
             </StackPanel>
             <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedText}" Margin="0,0,0,14"
-                       Text="El stick izquierdo mueve el joystick A y el derecho el B. Un botón con «Joystick» hace de botón del joystick (A, B, X e Y son los botones 1 a 4); con una tecla, la pulsa: así se juega con el mando a los juegos que solo usan el teclado." />
+                       Text="{l:Tr 'El stick izquierdo mueve el joystick A y el derecho el B. Un botón con «Joystick» hace de botón del joystick (A, B, X e Y son los botones 1 a 4); con una tecla, la pulsa: así se juega con el mando a los juegos que solo usan el teclado.'}" />
             <Grid x:Name="ButtonGrid">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -28,10 +29,10 @@
         <Border Grid.Row="1" Background="{StaticResource PanelBackground}" BorderBrush="{StaticResource PanelBorder}"
                 BorderThickness="0,1,0,0" Padding="16,10">
             <DockPanel>
-                <Button Content="Valores por defecto" MinWidth="90" Click="Defaults_Click" />
+                <Button Content="{l:Tr 'Valores por defecto'}" MinWidth="90" Click="Defaults_Click" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Content="Aceptar" MinWidth="90" IsDefault="True" Click="Ok_Click" Margin="0,0,8,0" />
-                    <Button Content="Cancelar" MinWidth="90" IsCancel="True" />
+                    <Button Content="{l:Tr 'Aceptar'}" MinWidth="90" IsDefault="True" Click="Ok_Click" Margin="0,0,8,0" />
+                    <Button Content="{l:Tr 'Cancelar'}" MinWidth="90" IsCancel="True" />
                 </StackPanel>
             </DockPanel>
         </Border>

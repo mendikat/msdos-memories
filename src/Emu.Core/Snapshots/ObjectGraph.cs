@@ -255,7 +255,7 @@ public static class ObjectGraph
         }
 
         InvalidOperationException Unsupported(Type type) =>
-            new($"No se puede guardar el estado: {type.FullName} (en {_where}) no admite instantáneas.");
+            new(T($"No se puede guardar el estado: {type.FullName} (en {_where}) no admite instantáneas."));
 
         void WriteShell(BinaryWriter w, int id)
         {
@@ -462,12 +462,12 @@ public static class ObjectGraph
         public object Run(Stream input)
         {
             var r = new BinaryReader(input);
-            if (r.ReadInt32() != Magic) throw new InvalidDataException("No es una instantánea de MS-DOS Memories.");
+            if (r.ReadInt32() != Magic) throw new InvalidDataException(T("No es una instantánea de MS-DOS Memories."));
             _types = new Type[r.ReadInt32()];
             for (int i = 0; i < _types.Length; i++)
             {
                 string name = r.ReadString();
-                _types[i] = Type.GetType(name) ?? throw new InvalidDataException($"La instantánea usa un tipo que ya no existe: {name}");
+                _types[i] = Type.GetType(name) ?? throw new InvalidDataException(T($"La instantánea usa un tipo que ya no existe: {name}"));
             }
             int rootId = r.ReadInt32();
             long shellLength = r.ReadInt64();
@@ -519,7 +519,7 @@ public static class ObjectGraph
                         var owner = _types[shells.ReadInt32()];
                         string name = shells.ReadString();
                         var field = owner.GetField(name, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
-                            ?? throw new InvalidDataException($"Falta el campo estático {owner.Name}.{name}");
+                            ?? throw new InvalidDataException(T($"Falta el campo estático {owner.Name}.{name}"));
                         _objects[id] = field.GetValue(null);
                         break;
                     }
@@ -563,7 +563,7 @@ public static class ObjectGraph
                 foreach (var (target, owner, token) in calls)
                 {
                     var method = (MethodInfo)(owner.Module.ResolveMethod(token, owner.IsGenericType ? owner.GetGenericArguments() : null, null)
-                        ?? throw new InvalidDataException($"Falta un método de {owner.Name}"));
+                        ?? throw new InvalidDataException(T($"Falta un método de {owner.Name}")));
                     object? targetObject = target < 0 ? null : _objects[target];
                     var single = method.IsStatic && targetObject is null
                         ? Delegate.CreateDelegate(type, method)
@@ -575,7 +575,7 @@ public static class ObjectGraph
 
             for (int id = 0; id < count; id++) ReadPayload(id, kinds[id]);
             foreach (var rebuild in _rebuilds) rebuild();
-            return _objects[rootId] ?? throw new InvalidDataException("La instantánea no tiene raíz.");
+            return _objects[rootId] ?? throw new InvalidDataException(T("La instantánea no tiene raíz."));
         }
 
         void ReadPayload(int id, Kind kind)
@@ -672,7 +672,7 @@ public static class ObjectGraph
             TypeCode.Double => _payload.ReadDouble(),
             _ when type == typeof(IntPtr) => (IntPtr)_payload.ReadInt64(),
             _ when type == typeof(UIntPtr) => (UIntPtr)(ulong)_payload.ReadInt64(),
-            _ => throw new InvalidDataException($"Tipo primitivo desconocido: {type}"),
+            _ => throw new InvalidDataException(T($"Tipo primitivo desconocido: {type}")),
         };
     }
 

@@ -34,7 +34,7 @@ public partial class MainWindow
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or OutOfMemoryException)
         {
-            _soundFontError = $"No se pudo usar {Path.GetFileName(path)}: {ex.Message}";
+            _soundFontError = T($"No se pudo usar {Path.GetFileName(path)}: {ex.Message}");
         }
         finally
         {
@@ -64,8 +64,8 @@ public partial class MainWindow
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Elegir una SoundFont",
-            Filter = "SoundFont (*.sf2)|*.sf2|Todos (*.*)|*.*",
+            Title = T("Elegir una SoundFont"),
+            Filter = T("SoundFont (*.sf2)|*.sf2|Todos (*.*)|*.*"),
         };
         if (_config.Sound.SoundFont is { } last && Path.GetDirectoryName(last) is { } folder && Directory.Exists(folder))
             dialog.InitialDirectory = folder;

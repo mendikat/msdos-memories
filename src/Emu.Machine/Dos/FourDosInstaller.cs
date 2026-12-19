@@ -27,7 +27,7 @@ public static class FourDosInstaller
     /// </summary>
     public static string? Apply(IBlockDevice disk, string? sourceDirectory, bool enabled)
     {
-        var volume = FatVolume.Open(disk) ?? throw new InvalidOperationException("El disco de arranque no tiene un volumen FAT legible.");
+        var volume = FatVolume.Open(disk) ?? throw new InvalidOperationException(T("El disco de arranque no tiene un volumen FAT legible."));
         var lines = ReadLines(volume);
 
         if (!enabled)
@@ -42,7 +42,7 @@ public static class FourDosInstaller
 
         string? source = sourceDirectory is null ? null : Path.Combine(sourceDirectory, "4DOS.COM");
         if (source is null || !File.Exists(source))
-            throw new InvalidOperationException("No se encuentra 4DOS.COM junto al emulador; se arranca con COMMAND.COM.");
+            throw new InvalidOperationException(T("No se encuentra 4DOS.COM junto al emulador; se arranca con COMMAND.COM."));
 
         bool copied = CopyFiles(volume, sourceDirectory!);
         lines ??= [];
@@ -71,13 +71,13 @@ public static class FourDosInstaller
 
         long needed = pending.Sum(p => new FileInfo(p).Length) + 64 * 1024;
         if (volume.FreeBytes < needed)
-            throw new InvalidOperationException($"No cabe 4DOS en C: (hacen falta {needed / 1024} KB libres); se arranca con COMMAND.COM.");
+            throw new InvalidOperationException(T($"No cabe 4DOS en C: (hacen falta {needed / 1024} KB libres); se arranca con COMMAND.COM."));
         if (!volume.CreateDirectory(TargetDirectory))
-            throw new InvalidOperationException("No se pudo crear C:\\4DOS; se arranca con COMMAND.COM.");
+            throw new InvalidOperationException(T("No se pudo crear C:\\4DOS; se arranca con COMMAND.COM."));
         foreach (string p in pending)
         {
             if (!volume.WriteFile($@"{TargetDirectory}\{Path.GetFileName(p)}", File.ReadAllBytes(p)))
-                throw new InvalidOperationException($"No se pudo copiar {Path.GetFileName(p)} a C:\\4DOS.");
+                throw new InvalidOperationException(T($"No se pudo copiar {Path.GetFileName(p)} a C:\\4DOS."));
         }
         return true;
     }
@@ -96,6 +96,6 @@ public static class FourDosInstaller
         bool ok = volume.ListDirectory(@"\")!.Any(e => e.Name.Equals("CONFIG.SYS", StringComparison.OrdinalIgnoreCase))
             ? volume.OverwriteFile(@"\CONFIG.SYS", bytes)
             : volume.WriteFile(@"\CONFIG.SYS", bytes);
-        if (!ok) throw new InvalidOperationException("No se pudo actualizar CONFIG.SYS para 4DOS.");
+        if (!ok) throw new InvalidOperationException(T("No se pudo actualizar CONFIG.SYS para 4DOS."));
     }
 }

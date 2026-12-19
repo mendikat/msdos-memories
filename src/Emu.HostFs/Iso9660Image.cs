@@ -78,12 +78,12 @@ public sealed class Iso9660Image : IDisposable
         var pvd = new byte[SectorSize];
         for (uint s = start + 16; ; s++)
         {
-            if (!ReadSector(s, pvd)) throw new InvalidDataException("No es una imagen ISO 9660: falta el descriptor de volumen principal.");
+            if (!ReadSector(s, pvd)) throw new InvalidDataException(T("No es una imagen ISO 9660: falta el descriptor de volumen principal."));
             if (pvd[1] != 'C' || pvd[2] != 'D' || pvd[3] != '0' || pvd[4] != '0' || pvd[5] != '1')
-                throw new InvalidDataException("No es una imagen ISO 9660.");
-            if (pvd[0] == 255) throw new InvalidDataException("La imagen ISO no tiene descriptor de volumen principal.");
+                throw new InvalidDataException(T("No es una imagen ISO 9660."));
+            if (pvd[0] == 255) throw new InvalidDataException(T("La imagen ISO no tiene descriptor de volumen principal."));
             if (pvd[0] != 1) continue;
-            if (ParseRecord(pvd.AsSpan(156, 34)) is null) throw new InvalidDataException("La imagen ISO no tiene directorio raíz.");
+            if (ParseRecord(pvd.AsSpan(156, 34)) is null) throw new InvalidDataException(T("La imagen ISO no tiene directorio raíz."));
             return pvd;
         }
     }

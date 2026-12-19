@@ -34,7 +34,7 @@ public static class ConfigStore
 
     public static EmulatorConfig Load(string path) =>
         Migrate(JsonSerializer.Deserialize<EmulatorConfig>(File.ReadAllText(path), Options)
-                ?? throw new InvalidDataException($"{path} está vacío."));
+                ?? throw new InvalidDataException(T($"{path} está vacío.")));
 
     /// <summary>Pasa los ajustes de versiones anteriores a su sitio actual.</summary>
     static EmulatorConfig Migrate(EmulatorConfig config)
@@ -87,90 +87,90 @@ public static class ConfigStore
         }
         else if (config.Active is not { } profile)
         {
-            problems.Add($"La versión activa '{config.ActiveProfile}' no existe.");
+            problems.Add(T($"La versión activa '{config.ActiveProfile}' no existe."));
         }
         else if (checkFiles)
         {
             if (profile.HardDisk != null && !File.Exists(profile.HardDisk))
-                problems.Add($"No existe la imagen de disco duro: {profile.HardDisk}");
+                problems.Add(T($"No existe la imagen de disco duro: {profile.HardDisk}"));
             foreach (var floppy in profile.Floppies.Where(f => !File.Exists(f)))
-                problems.Add($"No existe la imagen de disquete: {floppy}");
+                problems.Add(T($"No existe la imagen de disquete: {floppy}"));
             if (profile.HardDisk == null && profile.Floppies.Count == 0)
-                problems.Add($"La versión '{config.ActiveProfile}' no tiene ningún disco.");
+                problems.Add(T($"La versión '{config.ActiveProfile}' no tiene ningún disco."));
         }
 
         if (config.Machine.MemoryMB is < 1 or > 64)
-            problems.Add("La memoria debe estar entre 1 y 64 MB.");
+            problems.Add(T("La memoria debe estar entre 1 y 64 MB."));
         if (config.Machine.CyclesPerMs < 100)
-            problems.Add("Los ciclos por milisegundo deben ser al menos 100.");
+            problems.Add(T("Los ciclos por milisegundo deben ser al menos 100."));
         var sound = config.Sound;
         if (!SoundConfig.BlasterPorts.Contains(sound.BlasterPort))
-            problems.Add($"Puerto de la Sound Blaster no válido ({sound.BlasterPort:X}h): usa 220, 240, 260 o 280.");
+            problems.Add(T($"Puerto de la Sound Blaster no válido ({sound.BlasterPort:X}h): usa 220, 240, 260 o 280."));
         if (!SoundConfig.BlasterIrqs.Contains(sound.BlasterIrq))
-            problems.Add($"IRQ de la Sound Blaster no válida ({sound.BlasterIrq}): usa 2, 3, 5, 7 o 10.");
+            problems.Add(T($"IRQ de la Sound Blaster no válida ({sound.BlasterIrq}): usa 2, 3, 5, 7 o 10."));
         if (!SoundConfig.BlasterDmas.Contains(sound.BlasterDma))
-            problems.Add($"DMA de la Sound Blaster no válido ({sound.BlasterDma}): usa 0, 1 o 3.");
+            problems.Add(T($"DMA de la Sound Blaster no válido ({sound.BlasterDma}): usa 0, 1 o 3."));
         if (!SoundConfig.BlasterHighDmas.Contains(sound.BlasterHighDma))
-            problems.Add($"DMA de 16 bits de la Sound Blaster no válido ({sound.BlasterHighDma}): usa 5, 6 o 7.");
+            problems.Add(T($"DMA de 16 bits de la Sound Blaster no válido ({sound.BlasterHighDma}): usa 5, 6 o 7."));
         if (sound.Gus)
         {
             if (!SoundConfig.GusPorts.Contains(sound.GusPort))
-                problems.Add($"Puerto de la Gravis Ultrasound no válido ({sound.GusPort:X}h): usa de 210 a 260.");
+                problems.Add(T($"Puerto de la Gravis Ultrasound no válido ({sound.GusPort:X}h): usa de 210 a 260."));
             if (!SoundConfig.GusIrqs.Contains(sound.GusIrq))
-                problems.Add($"IRQ de la Gravis Ultrasound no válida ({sound.GusIrq}): usa 2, 3, 5, 7, 11, 12 o 15.");
+                problems.Add(T($"IRQ de la Gravis Ultrasound no válida ({sound.GusIrq}): usa 2, 3, 5, 7, 11, 12 o 15."));
             if (!SoundConfig.GusDmas.Contains(sound.GusDma))
-                problems.Add($"DMA de la Gravis Ultrasound no válido ({sound.GusDma}): usa 1, 3, 5, 6 o 7.");
+                problems.Add(T($"DMA de la Gravis Ultrasound no válido ({sound.GusDma}): usa 1, 3, 5, 6 o 7."));
             if (sound.SoundBlaster)
             {
                 if (sound.GusPort == sound.BlasterPort)
-                    problems.Add($"La Gravis Ultrasound y la Sound Blaster no pueden compartir el puerto {sound.GusPort:X}h.");
+                    problems.Add(T($"La Gravis Ultrasound y la Sound Blaster no pueden compartir el puerto {sound.GusPort:X}h."));
                 if (sound.GusIrq == sound.BlasterIrq)
-                    problems.Add($"La Gravis Ultrasound y la Sound Blaster no pueden compartir la IRQ {sound.GusIrq}.");
+                    problems.Add(T($"La Gravis Ultrasound y la Sound Blaster no pueden compartir la IRQ {sound.GusIrq}."));
                 if (sound.GusDma == sound.BlasterDma || sound.BlasterModel == Emu.Core.SoundBlasterModel.Sb16 && sound.GusDma == sound.BlasterHighDma)
-                    problems.Add($"La Gravis Ultrasound y la Sound Blaster no pueden compartir el DMA {sound.GusDma}.");
+                    problems.Add(T($"La Gravis Ultrasound y la Sound Blaster no pueden compartir el DMA {sound.GusDma}."));
             }
         }
         foreach (var (name, port) in new[] { ("COM1", config.Ports.Com1), ("COM2", config.Ports.Com2) })
         {
             if (port.ListenPort is { } listen && listen is < 1 or > 65535)
-                problems.Add($"{name}: puerto de escucha no válido ({listen}).");
+                problems.Add(T($"{name}: puerto de escucha no válido ({listen})."));
             if (port.Mode == SerialMode.NullModem && port.ListenPort is null && string.IsNullOrWhiteSpace(port.Host))
-                problems.Add($"{name}: el null-modem necesita un puerto donde escuchar o un equipo al que conectarse.");
+                problems.Add(T($"{name}: el null-modem necesita un puerto donde escuchar o un equipo al que conectarse."));
             if (port.Mode == SerialMode.NullModem && port.ListenPort is null && port.Port is < 1 or > 65535)
-                problems.Add($"{name}: puerto TCP no válido ({port.Port}).");
+                problems.Add(T($"{name}: puerto TCP no válido ({port.Port})."));
         }
         if (config.Ports.Com1.Mode == SerialMode.Mouse && config.Ports.Com2.Mode == SerialMode.Mouse)
-            problems.Add("Solo puede haber un ratón serie: está en COM1 y en COM2.");
+            problems.Add(T("Solo puede haber un ratón serie: está en COM1 y en COM2."));
         if (config.Network.Mode == NetworkMode.Join && string.IsNullOrWhiteSpace(config.Network.Host))
-            problems.Add("Red: falta el equipo al que unirse.");
+            problems.Add(T("Red: falta el equipo al que unirse."));
         if (config.Network.Mode != NetworkMode.Off && config.Network.Port is < 1 or > 65535)
-            problems.Add($"Red: puerto UDP no válido ({config.Network.Port}).");
+            problems.Add(T($"Red: puerto UDP no válido ({config.Network.Port})."));
 
         if (config.Display.FullScreenResolution is { } res && DisplayConfig.ParseResolution(res) is null)
-            problems.Add($"Resolución de pantalla completa no válida: '{res}' (por ejemplo, 800x600).");
-        foreach (var (name, color) in new[] { ("fondo", config.Display.TextBackground), ("texto", config.Display.TextForeground) })
+            problems.Add(T($"Resolución de pantalla completa no válida: '{res}' (por ejemplo, 800x600)."));
+        foreach (var (name, color) in new[] { (T("fondo"), config.Display.TextBackground), (T("texto"), config.Display.TextForeground) })
             if (!string.IsNullOrWhiteSpace(color) && DisplayConfig.ParseColor(color) is null)
-                problems.Add($"Color de {name} no válido: '{color}' (por ejemplo, #33FF33).");
+                problems.Add(T($"Color de {name} no válido: '{color}' (por ejemplo, #33FF33)."));
 
         var seen = new HashSet<char>();
         foreach (var mount in config.Mounts)
         {
             char letter = char.ToUpperInvariant(mount.Letter);
             if (letter is < 'D' or > 'Z')
-                problems.Add($"Letra de unidad no válida '{mount.Letter}': usa de D a Z (A-C son de los discos emulados).");
+                problems.Add(T($"Letra de unidad no válida '{mount.Letter}': usa de D a Z (A-C son de los discos emulados)."));
             else if (!seen.Add(letter))
-                problems.Add($"La letra {letter}: está montada más de una vez.");
+                problems.Add(T($"La letra {letter}: está montada más de una vez."));
             if (checkFiles && !Directory.Exists(mount.Path) && !mount.IsArchive)
-                problems.Add($"{letter}: no existe la carpeta o el archivo comprimido: {mount.Path}");
+                problems.Add(T($"{letter}: no existe la carpeta o el archivo comprimido: {mount.Path}"));
         }
 
         if (config.CdRom is { Enabled: true, Letter: { } cdLetter })
         {
             char letter = char.ToUpperInvariant(cdLetter);
             if (letter is < 'D' or > 'Z')
-                problems.Add($"Letra del CD-ROM no válida '{cdLetter}': usa de D a Z.");
+                problems.Add(T($"Letra del CD-ROM no válida '{cdLetter}': usa de D a Z."));
             else if (seen.Contains(letter))
-                problems.Add($"La letra {letter}: es a la vez una carpeta montada y el CD-ROM.");
+                problems.Add(T($"La letra {letter}: es a la vez una carpeta montada y el CD-ROM."));
         }
 
         return problems;

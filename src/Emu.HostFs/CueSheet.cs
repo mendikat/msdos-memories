@@ -37,7 +37,7 @@ sealed class CueSheet
     public static CueSheet Load(string cuePath)
     {
         var raw = Parse(cuePath);
-        if (raw.Count == 0) throw new InvalidDataException("La hoja .cue no tiene ninguna pista.");
+        if (raw.Count == 0) throw new InvalidDataException(T("La hoja .cue no tiene ninguna pista."));
         var sheet = new CueSheet();
         uint lba = 0; // sector del CD en el que empieza el fichero actual (con los huecos sin datos ya sumados)
         var starts = new List<(RawTrack Track, uint Start, uint End)>();
@@ -95,13 +95,13 @@ sealed class CueSheet
                     file = Find(folder, words[1]);
                     format = words.Count > 2 ? words[^1].ToUpperInvariant() : "BINARY";
                     if (format is not ("BINARY" or "MOTOROLA" or "WAVE"))
-                        throw new InvalidDataException($"Formato {format} no admitido en la hoja .cue: las pistas deben estar en BIN o WAV.");
+                        throw new InvalidDataException(T($"Formato {format} no admitido en la hoja .cue: las pistas deben estar en BIN o WAV."));
                     track = null;
                     break;
                 case "TRACK" when words.Count >= 3:
-                    if (file is null) throw new InvalidDataException("La hoja .cue tiene una pista sin fichero.");
+                    if (file is null) throw new InvalidDataException(T("La hoja .cue tiene una pista sin fichero."));
                     if (!int.TryParse(words[1], NumberStyles.None, CultureInfo.InvariantCulture, out int number) || number is < 1 or > 99)
-                        throw new InvalidDataException($"Número de pista no válido en la hoja .cue: {words[1]}");
+                        throw new InvalidDataException(T($"Número de pista no válido en la hoja .cue: {words[1]}"));
                     track = new RawTrack { Number = number, Type = words[2].ToUpperInvariant(), File = file, Format = format };
                     SectorLayout(track.Type); // valida el tipo
                     tracks.Add(track);
@@ -115,7 +115,7 @@ sealed class CueSheet
             }
         }
         foreach (var t in tracks)
-            if (t.Index1 is null) throw new InvalidDataException($"La pista {t.Number} de la hoja .cue no tiene INDEX 01.");
+            if (t.Index1 is null) throw new InvalidDataException(T($"La pista {t.Number} de la hoja .cue no tiene INDEX 01."));
         return tracks;
     }
 
@@ -132,7 +132,7 @@ sealed class CueSheet
         string direct = Path.Combine(folder, name);
         if (File.Exists(direct)) return direct;
         string local = Path.Combine(folder, Path.GetFileName(name.Replace('/', '\\')));
-        return File.Exists(local) ? local : throw new FileNotFoundException($"No está el fichero {Path.GetFileName(name)} que indica la hoja .cue.", local);
+        return File.Exists(local) ? local : throw new FileNotFoundException(T($"No está el fichero {Path.GetFileName(name)} que indica la hoja .cue."), local);
     }
 
     static List<string> Words(string line)
@@ -163,7 +163,7 @@ sealed class CueSheet
     {
         var p = text.Split(':');
         if (p.Length != 3 || !int.TryParse(p[0], out int m) || !int.TryParse(p[1], out int s) || !int.TryParse(p[2], out int f) || m < 0 || s < 0 || f < 0)
-            throw new InvalidDataException($"Tiempo no válido en la hoja .cue: {text}");
+            throw new InvalidDataException(T($"Tiempo no válido en la hoja .cue: {text}"));
         return (m * 60 + s) * 75 + f;
     }
 
@@ -174,7 +174,7 @@ sealed class CueSheet
         "MODE1/2352" => (2352, 16),
         "MODE2/2336" => (2336, 8),
         "MODE2/2352" => (2352, 24),
-        _ => throw new InvalidDataException($"Tipo de pista no admitido en la hoja .cue: {type}"),
+        _ => throw new InvalidDataException(T($"Tipo de pista no admitido en la hoja .cue: {type}")),
     };
 
     static (long Offset, long Length, bool Swap) OpenData(RawTrack track)
@@ -183,9 +183,9 @@ sealed class CueSheet
         if (track.Format != "WAVE") return (0, file.Length, track.Format == "MOTOROLA");
         using var r = new BinaryReader(file);
         string name = Path.GetFileName(track.File);
-        if (file.Length < 12 || r.ReadUInt32() != 0x46464952) throw new InvalidDataException($"{name} no es un WAV.");
+        if (file.Length < 12 || r.ReadUInt32() != 0x46464952) throw new InvalidDataException(T($"{name} no es un WAV."));
         r.ReadUInt32();
-        if (r.ReadUInt32() != 0x45564157) throw new InvalidDataException($"{name} no es un WAV.");
+        if (r.ReadUInt32() != 0x45564157) throw new InvalidDataException(T($"{name} no es un WAV."));
         bool format = false;
         while (file.Position + 8 <= file.Length)
         {
@@ -199,7 +199,7 @@ sealed class CueSheet
                 r.ReadUInt16();
                 int bits = r.ReadUInt16();
                 if (tag is not (1 or 0xFFFE) || channels != 2 || rate != 44_100 || bits != 16)
-                    throw new InvalidDataException($"{name} debe ser un WAV sin comprimir de 44,1 kHz, 16 bits y estéreo.");
+                    throw new InvalidDataException(T($"{name} debe ser un WAV sin comprimir de 44,1 kHz, 16 bits y estéreo."));
                 format = true;
             }
             else if (id == 0x61746164) // "data"
@@ -209,6 +209,6 @@ sealed class CueSheet
             }
             file.Position = next;
         }
-        throw new InvalidDataException($"{name} no tiene datos de sonido.");
+        throw new InvalidDataException(T($"{name} no tiene datos de sonido."));
     }
 }

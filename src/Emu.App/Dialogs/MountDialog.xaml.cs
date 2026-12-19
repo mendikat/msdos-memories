@@ -23,7 +23,7 @@ public partial class MountDialog : Window
 
     void Browse_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog { Title = "Carpeta para la unidad de DOS" };
+        var dialog = new OpenFolderDialog { Title = T("Carpeta para la unidad de DOS") };
         if (Directory.Exists(FolderPath)) dialog.InitialDirectory = FolderPath;
         if (dialog.ShowDialog(this) == true) PathBox.Text = dialog.FolderName;
     }
@@ -32,8 +32,8 @@ public partial class MountDialog : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Archivo comprimido para la unidad de DOS",
-            Filter = "Archivos comprimidos (*.zip;*.7z;*.rar)|*.zip;*.7z;*.rar|Todos (*.*)|*.*",
+            Title = T("Archivo comprimido para la unidad de DOS"),
+            Filter = T("Archivos comprimidos (*.zip;*.7z;*.rar)|*.zip;*.7z;*.rar|Todos (*.*)|*.*"),
         };
         if (Path.GetDirectoryName(FolderPath) is { Length: > 0 } dir && Directory.Exists(dir)) dialog.InitialDirectory = dir;
         if (dialog.ShowDialog(this) == true) PathBox.Text = dialog.FileName;
@@ -44,8 +44,8 @@ public partial class MountDialog : Window
 
     void Ok_Click(object sender, RoutedEventArgs e)
     {
-        string? error = LetterBox.SelectedItem is null ? "No quedan letras libres."
-            : !Directory.Exists(FolderPath) && !IsArchive ? "No existe la carpeta o el archivo comprimido (.zip, .7z, .rar)."
+        string? error = LetterBox.SelectedItem is null ? T("No quedan letras libres.")
+            : !Directory.Exists(FolderPath) && !IsArchive ? T("No existe la carpeta o el archivo comprimido (.zip, .7z, .rar).")
             : null;
         if (error != null)
         {

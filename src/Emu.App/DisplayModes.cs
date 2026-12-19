@@ -43,7 +43,7 @@ static class DisplayModes
         mode.dmBitsPerPel = 32;
         mode.dmFields = DmPelsWidth | DmPelsHeight | DmBitsPerPel;
         int result = ChangeDisplaySettingsEx(device, ref mode, IntPtr.Zero, CdsFullScreen, IntPtr.Zero);
-        return result == 0 ? null : $"El monitor no admite {width} × {height} (código {result}).";
+        return result == 0 ? null : T($"El monitor no admite {width} × {height} (código {result}).");
     }
 
     /// <summary>Vuelve a la resolución del escritorio.</summary>

@@ -29,7 +29,7 @@ public sealed class FontSet
     /// <summary>De dónde salió la fuente (para mostrarlo en la interfaz).</summary>
     public string Source { get; }
 
-    public static FontSet Blank() => new(new byte[4096], new byte[3584], new byte[2048], "vacía");
+    public static FontSet Blank() => new(new byte[4096], new byte[3584], new byte[2048], T("vacía"));
 
     /// <summary>
     /// Obtiene las fuentes: caché en <paramref name="cacheDir"/>, si no EGA.CPI de los discos indicados,
@@ -42,7 +42,7 @@ public sealed class FontSet
         {
             var data = File.ReadAllBytes(cacheFile);
             if (data.Length == 4096 + 3584 + 2048)
-                return new FontSet(data[..4096], data[4096..7680], data[7680..], "EGA.CPI (caché)");
+                return new FontSet(data[..4096], data[4096..7680], data[7680..], T("EGA.CPI (caché)"));
         }
 
         foreach (var disk in disks)
@@ -109,7 +109,7 @@ public sealed class FontSet
                     p += size;
                 }
                 if (f16 is null) return null;
-                return new FontSet(f16, f14 ?? Resize(f16, 16, 14), f8 ?? Resize(f16, 16, 8), $"EGA.CPI (página {codepage})");
+                return new FontSet(f16, f14 ?? Resize(f16, 16, 14), f8 ?? Resize(f16, 16, 8), T($"EGA.CPI (página {codepage})"));
             }
             entry = next;
         }

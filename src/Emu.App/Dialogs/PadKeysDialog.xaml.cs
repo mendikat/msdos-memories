@@ -18,11 +18,11 @@ public partial class PadKeysDialog : Window
         foreach (var (id, name) in InputConfig.PadButtons)
         {
             ButtonGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var label = new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 3, 12, 3) };
+            var label = new TextBlock { Text = T(name), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 3, 12, 3) };
             var box = new ComboBox { Margin = new Thickness(0, 3, 0, 3) };
             bool joystickButton = id is "A" or "B" or "X" or "Y";
-            box.Items.Add(joystickButton ? $"{Joystick} (botón {"ABXY".IndexOf(id[0]) + 1})" : "Nada");
-            foreach (string key in PcKeys.Names) box.Items.Add(key);
+            box.Items.Add(joystickButton ? T($"{Joystick} (botón {"ABXY".IndexOf(id[0]) + 1})") : T("Nada"));
+            foreach (string key in PcKeys.Names) box.Items.Add(T(key));
             Grid.SetRow(label, row);
             Grid.SetRow(box, row);
             Grid.SetColumn(box, 1);
@@ -50,7 +50,7 @@ public partial class PadKeysDialog : Window
     void Ok_Click(object sender, RoutedEventArgs e)
     {
         foreach (var (id, box) in _boxes)
-            if (box.SelectedIndex > 0) Keys[id] = (string)box.SelectedItem;
+            if (box.SelectedIndex > 0) Keys[id] = PcKeys.Names[box.SelectedIndex - 1]; // el nombre sin traducir
         DialogResult = true;
     }
 }

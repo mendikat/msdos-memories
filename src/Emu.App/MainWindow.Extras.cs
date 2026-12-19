@@ -113,7 +113,7 @@ public partial class MainWindow
         if (session.Machine.Printer is { } printer)
             printer.JobSaved += result => Dispatcher.BeginInvoke(() =>
             {
-                string text = result.StartsWith("Error", StringComparison.Ordinal) ? result : $"Impresión guardada: {Path.GetFileName(result)}";
+                string text = result.StartsWith("Error", StringComparison.Ordinal) ? result : T($"Impresión guardada: {Path.GetFileName(result)}");
                 ShowOsd(text);
                 ValidationStatus.Text = text;
             });
@@ -220,10 +220,10 @@ public partial class MainWindow
 
     static readonly (ScreenFilter Filter, string Name)[] FilterNames =
     [
-        (ScreenFilter.Sharp, "Nítido: píxeles tal cual"),
-        (ScreenFilter.SharpSmooth, "Nítido uniforme: todos los píxeles del mismo tamaño, bordes suaves"),
-        (ScreenFilter.Smooth, "Suavizado"),
-        (ScreenFilter.Crt, "Monitor CRT: líneas de barrido y viñeta"),
+        (ScreenFilter.Sharp, N("Nítido: píxeles tal cual")),
+        (ScreenFilter.SharpSmooth, N("Nítido uniforme: todos los píxeles del mismo tamaño, bordes suaves")),
+        (ScreenFilter.Smooth, N("Suavizado")),
+        (ScreenFilter.Crt, N("Monitor CRT: líneas de barrido y viñeta")),
     ];
 
     void SetFilter(ScreenFilter filter)
@@ -237,26 +237,26 @@ public partial class MainWindow
     void AddDisplayExtras()
     {
         DisplayMenu.Items.Add(new Separator());
-        var current = FilterNames.First(f => f.Filter == _config.Display.Filter).Name.Split(':')[0];
-        var filters = new MenuItem { Header = $"_Filtro de imagen: {current}", Icon = Glyph("", "IconMagenta") };
+        var current = T(FilterNames.First(f => f.Filter == _config.Display.Filter).Name).Split(':')[0];
+        var filters = new MenuItem { Header = T($"_Filtro de imagen: {current}"), Icon = Glyph("", "IconMagenta") };
         foreach (var (filter, name) in FilterNames)
-            AddChoice(filters, name, _config.Display.Filter == filter, () => SetFilter(filter));
+            AddChoice(filters, T(name), _config.Display.Filter == filter, () => SetFilter(filter));
         DisplayMenu.Items.Add(filters);
 
         DisplayMenu.Items.Add(new Separator());
-        var shot = new MenuItem { Header = "Guardar una _captura (PNG)", InputGestureText = "Ctrl+Alt+F6", Icon = Glyph("", "IconMagenta"), IsEnabled = _session != null };
+        var shot = new MenuItem { Header = T("Guardar una _captura (PNG)"), InputGestureText = "Ctrl+Alt+F6", Icon = Glyph("", "IconMagenta"), IsEnabled = _session != null };
         shot.Click += Screenshot_Click;
         DisplayMenu.Items.Add(shot);
         var video = new MenuItem
         {
-            Header = _avi is null ? "Grabar _vídeo (AVI con sonido)" : "Dejar de grabar el _vídeo",
+            Header = _avi is null ? T("Grabar _vídeo (AVI con sonido)") : T("Dejar de grabar el _vídeo"),
             InputGestureText = "Ctrl+Alt+F8",
             Icon = Glyph(_avi is null ? "" : "", "IconRed"),
             IsEnabled = _session != null,
         };
         video.Click += RecordVideo_Click;
         DisplayMenu.Items.Add(video);
-        var folder = new MenuItem { Header = "Abrir la carpeta de capturas", Icon = Glyph("", "IconYellow") };
+        var folder = new MenuItem { Header = T("Abrir la carpeta de capturas"), Icon = Glyph("", "IconYellow") };
         folder.Click += (_, _) => OpenFolder(_config.Capture.ResolveFolder(Environment.SpecialFolder.MyPictures));
         DisplayMenu.Items.Add(folder);
     }
@@ -280,12 +280,12 @@ public partial class MainWindow
             var png = Screenshots.Png(Screenshots.ToBitmap(_renderer.Pixels, _renderer.Width, _renderer.Height));
             string path = Screenshots.UniquePath(_config.Capture.ResolveFolder(Environment.SpecialFolder.MyPictures), CaptureStem, ".png");
             File.WriteAllBytes(path, png);
-            ShowOsd($"Captura guardada: {Path.GetFileName(path)}");
-            ValidationStatus.Text = $"Captura guardada en {path}";
+            ShowOsd(T($"Captura guardada: {Path.GetFileName(path)}"));
+            ValidationStatus.Text = T($"Captura guardada en {path}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            ShowOsd($"No se pudo guardar la captura: {ex.Message}");
+            ShowOsd(T($"No se pudo guardar la captura: {ex.Message}"));
         }
     }
 
@@ -293,7 +293,7 @@ public partial class MainWindow
     {
         var item = new MenuItem
         {
-            Header = _wav is null ? "_Grabar el sonido (WAV)" : "Dejar de _grabar el sonido",
+            Header = _wav is null ? T("_Grabar el sonido (WAV)") : T("Dejar de _grabar el sonido"),
             InputGestureText = "Ctrl+Alt+F7",
             Icon = Glyph(_wav is null ? "" : "", "IconRed"),
             IsEnabled = _session != null,
@@ -311,11 +311,11 @@ public partial class MainWindow
             string path = Screenshots.UniquePath(_config.Capture.ResolveFolder(Environment.SpecialFolder.MyMusic), CaptureStem, ".wav");
             _wav = new WavRecorder(path);
             _taps.Add(_wav);
-            ShowOsd("● Grabando el sonido (Ctrl+Alt+F7 para parar)");
+            ShowOsd(T("● Grabando el sonido (Ctrl+Alt+F7 para parar)"));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            ShowOsd($"No se pudo grabar: {ex.Message}");
+            ShowOsd(T($"No se pudo grabar: {ex.Message}"));
         }
         UpdateRecordStatus();
     }
@@ -326,8 +326,8 @@ public partial class MainWindow
         _wav = null;
         _taps.Remove(wav);
         wav.Dispose();
-        ShowOsd($"Sonido guardado: {Path.GetFileName(wav.Path)} ({wav.Duration:mm\\:ss})");
-        ValidationStatus.Text = $"Sonido guardado en {wav.Path}";
+        ShowOsd(T($"Sonido guardado: {Path.GetFileName(wav.Path)} ({wav.Duration:mm\\:ss})"));
+        ValidationStatus.Text = T($"Sonido guardado en {wav.Path}");
         UpdateRecordStatus();
     }
 
@@ -339,11 +339,11 @@ public partial class MainWindow
         {
             _avi = new AviRecorder(_config.Capture.ResolveFolder(Environment.SpecialFolder.MyVideos), CaptureStem, _renderer.Width);
             _taps.Add(_avi);
-            ShowOsd("● Grabando vídeo (Ctrl+Alt+F8 para parar)");
+            ShowOsd(T("● Grabando vídeo (Ctrl+Alt+F8 para parar)"));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            ShowOsd($"No se pudo grabar: {ex.Message}");
+            ShowOsd(T($"No se pudo grabar: {ex.Message}"));
         }
         UpdateRecordStatus();
     }
@@ -354,19 +354,19 @@ public partial class MainWindow
         _avi = null;
         _taps.Remove(avi);
         avi.Dispose();
-        ShowOsd($"Vídeo guardado: {Path.GetFileName(avi.Path)} ({avi.Duration:mm\\:ss})");
-        ValidationStatus.Text = $"Vídeo guardado en {avi.Path}";
+        ShowOsd(T($"Vídeo guardado: {Path.GetFileName(avi.Path)} ({avi.Duration:mm\\:ss})"));
+        ValidationStatus.Text = T($"Vídeo guardado en {avi.Path}");
         UpdateRecordStatus();
     }
 
     void UpdateRecordStatus()
     {
         var parts = new List<string>();
-        if (_avi != null) parts.Add($"vídeo {_avi.Duration:mm\\:ss}");
-        if (_wav != null) parts.Add($"sonido {_wav.Duration:mm\\:ss}");
+        if (_avi != null) parts.Add(T($"vídeo {_avi.Duration:mm\\:ss}"));
+        if (_wav != null) parts.Add(T($"sonido {_wav.Duration:mm\\:ss}"));
         RecordStatusItem.Visibility = parts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        RecordStatus.Text = "Grabando " + string.Join(" y ", parts);
-        RecordText.Text = _avi is null ? "Grabar" : "Parar";
+        RecordStatus.Text = T("Grabando ") + string.Join(T(" y "), parts);
+        RecordText.Text = _avi is null ? T("Grabar") : T("Parar");
         RecordGlyph.Text = _avi is null ? "" : "";
     }
 
@@ -390,9 +390,9 @@ public partial class MainWindow
         if ((int)SpeedSlider.Value != percent) SpeedSlider.Value = percent; // vuelve aquí por ValueChanged, sin efecto
         ShowOsd(percent switch
         {
-            100 => "CPU a toda velocidad",
-            0 => "CPU parada al 0 % (el reloj sigue)",
-            _ => $"CPU al {percent} %",
+            100 => T("CPU a toda velocidad"),
+            0 => T("CPU parada al 0 % (el reloj sigue)"),
+            _ => T($"CPU al {percent} %"),
         });
         RefreshStatus();
     }
@@ -411,7 +411,7 @@ public partial class MainWindow
         if (_session is null || _session.Runner.FastForward == on) return;
         _session.Runner.FastForward = on;
         _audio.Muted = on || _config.Machine.Muted; // a más velocidad el sonido sería ruido
-        if (on) ShowOsd("Avance rápido »");
+        if (on) ShowOsd(T("Avance rápido »"));
         RefreshStatus();
     }
 
@@ -420,8 +420,8 @@ public partial class MainWindow
     {
         UpdateRecordStatus();
         if (_session is null) return "";
-        if (_session.Runner.FastForward) return $" · avance rápido ×{_session.Runner.TimeRate:F1}";
-        return ThrottlePercent < 100 ? $" · CPU al {ThrottlePercent} %" : "";
+        if (_session.Runner.FastForward) return T($" · avance rápido ×{_session.Runner.TimeRate:F1}");
+        return ThrottlePercent < 100 ? T($" · CPU al {ThrottlePercent} %") : "";
     }
 
     void SpeedMenu_Opened(object sender, RoutedEventArgs e)
@@ -429,13 +429,13 @@ public partial class MainWindow
         if (!OpenedItself(sender, e)) return;
         SpeedMenu.Items.Clear();
         foreach (int step in ThrottleSteps)
-            AddChoice(SpeedMenu, step == 100 ? "Toda la velocidad configurada (100 %)" : $"CPU al {step} %",
+            AddChoice(SpeedMenu, step == 100 ? T("Toda la velocidad configurada (100 %)") : T($"CPU al {step} %"),
                 step == ThrottlePercent, () => SetThrottle(step));
-        SpeedMenu.Items.Add(new MenuItem { Header = "Cualquier otro valor: el deslizador de la barra de herramientas", IsEnabled = false });
+        SpeedMenu.Items.Add(new MenuItem { Header = T("Cualquier otro valor: el deslizador de la barra de herramientas"), IsEnabled = false });
         SpeedMenu.Items.Add(new Separator());
         var fast = new MenuItem
         {
-            Header = "_Avance rápido (o mantén Ctrl+Alt+F10)",
+            Header = T("_Avance rápido (o mantén Ctrl+Alt+F10)"),
             IsCheckable = true,
             IsChecked = _session?.Runner.FastForward == true,
             IsEnabled = _session != null,
@@ -443,10 +443,10 @@ public partial class MainWindow
         fast.Click += (_, _) => SetFastForward(_session?.Runner.FastForward != true);
         SpeedMenu.Items.Add(fast);
         SpeedMenu.Items.Add(new Separator());
-        SpeedMenu.Items.Add(new MenuItem { Header = "Ctrl+Alt+F2 frena, Ctrl+Alt+F3 acelera, Ctrl+Alt+F1 vuelve al 100 %", IsEnabled = false });
+        SpeedMenu.Items.Add(new MenuItem { Header = T("Ctrl+Alt+F2 frena, Ctrl+Alt+F3 acelera, Ctrl+Alt+F1 vuelve al 100 %"), IsEnabled = false });
         SpeedMenu.Items.Add(new MenuItem
         {
-            Header = Literal($"Velocidad configurada: {_config.Machine.CyclesPerMs:N0} instrucciones por ms (en Configuración)"),
+            Header = Literal(T($"Velocidad configurada: {_config.Machine.CyclesPerMs:N0} instrucciones por ms (en Configuración)")),
             IsEnabled = false,
         });
     }
@@ -470,11 +470,11 @@ public partial class MainWindow
         try
         {
             await _session.SaveSnapshot(_dataDir, SnapshotThumbnail(), EmulatorSession.QuickSnapshotName(_config.ActiveProfile));
-            ShowOsd("Instantánea rápida guardada (Ctrl+Alt+F9 para volver a ella)");
+            ShowOsd(T("Instantánea rápida guardada (Ctrl+Alt+F9 para volver a ella)"));
         }
         catch (Exception ex)
         {
-            ShowOsd($"No se pudo guardar la instantánea: {ex.Message}");
+            ShowOsd(T($"No se pudo guardar la instantánea: {ex.Message}"));
         }
     }
 
@@ -482,20 +482,20 @@ public partial class MainWindow
     {
         if (!File.Exists(QuickSnapshotPath))
         {
-            ShowOsd("No hay instantánea rápida de esta versión: guárdala con Ctrl+Alt+F5");
+            ShowOsd(T("No hay instantánea rápida de esta versión: guárdala con Ctrl+Alt+F5"));
             return;
         }
         LoadSnapshot(QuickSnapshotPath, confirm: false);
-        if (_session != null) ShowOsd("Instantánea rápida cargada");
+        if (_session != null) ShowOsd(T("Instantánea rápida cargada"));
     }
 
     void AddQuickSnapshotItems()
     {
-        var save = new MenuItem { Header = "Guardado _rápido", InputGestureText = "Ctrl+Alt+F5", IsEnabled = _session != null, Icon = Glyph("", "IconGreen") };
+        var save = new MenuItem { Header = T("Guardado _rápido"), InputGestureText = "Ctrl+Alt+F5", IsEnabled = _session != null, Icon = Glyph("", "IconGreen") };
         save.Click += async (_, _) => await QuickSave();
         SnapshotsMenu.Items.Add(save);
         bool exists = File.Exists(QuickSnapshotPath);
-        var load = new MenuItem { Header = "Carga rápi_da", InputGestureText = "Ctrl+Alt+F9", IsEnabled = exists, Icon = Glyph("", "IconCyan") };
+        var load = new MenuItem { Header = T("Carga rápi_da"), InputGestureText = "Ctrl+Alt+F9", IsEnabled = exists, Icon = Glyph("", "IconCyan") };
         load.Click += (_, _) => QuickLoad();
         if (exists) SetSnapshotPreview(load, QuickSnapshotPath);
         SnapshotsMenu.Items.Add(load);
@@ -526,7 +526,7 @@ public partial class MainWindow
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException or NotSupportedException)
             {
-                panel.Children.Add(new TextBlock { Text = "No se pudo leer la instantánea" });
+                panel.Children.Add(new TextBlock { Text = T("No se pudo leer la instantánea") });
             }
             item.ToolTip = panel;
         };
@@ -544,21 +544,21 @@ public partial class MainWindow
 
         // Joystick
         int pads = _gamepad.ConnectedCount;
-        string padState = !input.GamePort ? "sin puerto de juegos"
-            : !input.UseGamepad ? "mandos desactivados"
-            : pads == 0 ? "sin mando conectado" : pads == 1 ? "1 mando conectado" : $"{pads} mandos conectados";
+        string padState = !input.GamePort ? T("sin puerto de juegos")
+            : !input.UseGamepad ? T("mandos desactivados")
+            : pads == 0 ? T("sin mando conectado") : pads == 1 ? T("1 mando conectado") : T($"{pads} mandos conectados");
         var joystick = new MenuItem { Header = $"_Joystick: {padState}", Icon = Glyph("", "IconGreen") };
-        var port = new MenuItem { Header = "_Puerto de juegos instalado (201h)", IsCheckable = true, IsChecked = input.GamePort };
+        var port = new MenuItem { Header = T("_Puerto de juegos instalado (201h)"), IsCheckable = true, IsChecked = input.GamePort };
         port.Click += (_, _) => ChangeHardware(() => input.GamePort = !input.GamePort);
         joystick.Items.Add(port);
-        var usePad = new MenuItem { Header = "Usar los _mandos de Xbox (XInput)", IsCheckable = true, IsChecked = input.UseGamepad };
+        var usePad = new MenuItem { Header = T("Usar los _mandos de Xbox (XInput)"), IsCheckable = true, IsChecked = input.UseGamepad };
         usePad.Click += (_, _) =>
         {
             input.UseGamepad = !input.UseGamepad;
             ConfigStore.Save(_config, _configPath);
         };
         joystick.Items.Add(usePad);
-        var keys = new MenuItem { Header = "_Asignar teclas a los botones del mando...", Icon = Glyph("", "IconCyan") };
+        var keys = new MenuItem { Header = T("_Asignar teclas a los botones del mando..."), Icon = Glyph("", "IconCyan") };
         keys.Click += (_, _) =>
         {
             var dialog = new PadKeysDialog(input.PadKeys) { Owner = this };
@@ -570,8 +570,8 @@ public partial class MainWindow
         joystick.Items.Add(new Separator());
         joystick.Items.Add(new MenuItem
         {
-            Header = _gamepad.Unavailable ? "XInput no está disponible en este Windows"
-                : "Stick izquierdo: joystick A · derecho: joystick B · A, B, X, Y: botones 1-4",
+            Header = _gamepad.Unavailable ? T("XInput no está disponible en este Windows")
+                : T("Stick izquierdo: joystick A · derecho: joystick B · A, B, X, Y: botones 1-4"),
             IsEnabled = false,
         });
         PortsMenu.Items.Add(joystick);
@@ -603,34 +603,34 @@ public partial class MainWindow
         var ports = _config.Ports;
         string lptState = ports.Lpt1 switch
         {
-            ParallelMode.None => "no instalado",
-            ParallelMode.Printer => $"impresora → {PrintNames[ports.PrintOutput].Split(':')[0]}",
+            ParallelMode.None => T("no instalado"),
+            ParallelMode.Printer => T($"impresora → {T(PrintNames[ports.PrintOutput]).Split(':')[0]}"),
             ParallelMode.Covox => "Covox Speech Thing",
             _ => "Disney Sound Source",
         };
         var lpt = new MenuItem { Header = $"_LPT1 (378h): {lptState}", Icon = Glyph("", ports.Lpt1 == ParallelMode.None ? "IconGray" : "IconYellow") };
         foreach (var (mode, label) in new[]
                  {
-                     (ParallelMode.None, "Sin instalar"),
-                     (ParallelMode.Printer, "Impresora (lo impreso se guarda en un fichero)"),
-                     (ParallelMode.Covox, "Covox Speech Thing (sonido digital de 8 bits)"),
-                     (ParallelMode.DisneySoundSource, "Disney Sound Source (sonido digital a 7 kHz)"),
+                     (ParallelMode.None, T("Sin instalar")),
+                     (ParallelMode.Printer, T("Impresora (lo impreso se guarda en un fichero)")),
+                     (ParallelMode.Covox, T("Covox Speech Thing (sonido digital de 8 bits)")),
+                     (ParallelMode.DisneySoundSource, T("Disney Sound Source (sonido digital a 7 kHz)")),
                  })
             AddChoice(lpt, label, ports.Lpt1 == mode, () => ChangeHardware(() => ports.Lpt1 = mode));
         if (ports.Lpt1 == ParallelMode.Printer)
         {
             lpt.Items.Add(new Separator());
             foreach (var (format, label) in PrintNames)
-                AddChoice(lpt, label, ports.PrintOutput == format, () => SetPrintOutput(format));
+                AddChoice(lpt, T(label), ports.PrintOutput == format, () => SetPrintOutput(format));
             lpt.Items.Add(new Separator());
             int pending = _session?.Machine.Printer?.Pending ?? 0;
-            var flush = new MenuItem { Header = $"_Terminar la impresión ahora{(pending > 0 ? $" ({pending:N0} bytes en cola)" : "")}", IsEnabled = pending > 0 };
+            var flush = new MenuItem { Header = T($"_Terminar la impresión ahora{(pending > 0 ? T($" ({pending:N0} bytes en cola)") : "")}"), IsEnabled = pending > 0 };
             flush.Click += (_, _) => _session?.Runner.Post(m => m.Printer?.Flush());
             lpt.Items.Add(flush);
-            var open = new MenuItem { Header = "_Abrir la carpeta de impresiones", Icon = Glyph("", "IconYellow") };
+            var open = new MenuItem { Header = T("_Abrir la carpeta de impresiones"), Icon = Glyph("", "IconYellow") };
             open.Click += (_, _) => OpenFolder(ports.ResolvePrintFolder());
             lpt.Items.Add(open);
-            lpt.Items.Add(new MenuItem { Header = "Cada trabajo se guarda a los 3 segundos de terminar de imprimir", IsEnabled = false });
+            lpt.Items.Add(new MenuItem { Header = T("Cada trabajo se guarda a los 3 segundos de terminar de imprimir"), IsEnabled = false });
         }
         PortsMenu.Items.Add(lpt);
         PortsMenu.Items.Add(new Separator());
@@ -639,7 +639,7 @@ public partial class MainWindow
         var network = _config.Network;
         var ipx = new MenuItem
         {
-            Header = Literal($"Red IPX: {network}") + "...",
+            Header = Literal(T($"Red IPX: {network}")) + "...",
             Icon = Glyph("\uE968", network.Mode == NetworkMode.Off ? "IconGray" : "IconCyan"),
         };
         ipx.Click += (_, _) =>
@@ -649,16 +649,16 @@ public partial class MainWindow
         };
         PortsMenu.Items.Add(ipx);
         if (_session?.Machine.Ipx is { } link)
-            PortsMenu.Items.Add(new MenuItem { Header = Literal("Ahora: " + link.Status), IsEnabled = false, Icon = Glyph("\uE946", link.Error != null ? "IconYellow" : "IconGray") });
+            PortsMenu.Items.Add(new MenuItem { Header = Literal(T("Ahora: ") + link.Status), IsEnabled = false, Icon = Glyph("\uE946", link.Error != null ? "IconYellow" : "IconGray") });
         PortsMenu.Items.Add(new Separator());
-        PortsMenu.Items.Add(new MenuItem { Header = "Los cambios de hardware se aplican al reiniciar la máquina", IsEnabled = false });
+        PortsMenu.Items.Add(new MenuItem { Header = T("Los cambios de hardware se aplican al reiniciar la máquina"), IsEnabled = false });
     }
 
     static readonly Dictionary<PrintOutput, string> PrintNames = new()
     {
-        [PrintOutput.Pdf] = "PDF: el texto en páginas A4",
-        [PrintOutput.Text] = "Texto: un .txt con el texto impreso",
-        [PrintOutput.Raw] = "Sin convertir: los bytes tal cual (.prn)",
+        [PrintOutput.Pdf] = N("PDF: el texto en páginas A4"),
+        [PrintOutput.Text] = N("Texto: un .txt con el texto impreso"),
+        [PrintOutput.Raw] = N("Sin convertir: los bytes tal cual (.prn)"),
     };
 
     void SetPrintOutput(PrintOutput output)
@@ -678,9 +678,9 @@ public partial class MainWindow
         var peer = _session?.Machine.SerialPorts.ElementAtOrDefault(index)?.Peer;
         return peer switch
         {
-            Emu.Machine.Serial.HayesModem modem => modem.ListenError ?? (modem.Connected ? "Módem: llamada en curso" : "Módem: colgado"),
-            Emu.Machine.Serial.NullModemLink link => link.Problem ?? (link.Connected ? "Null-modem: conectado" : "Null-modem: esperando al otro extremo"),
-            Emu.Machine.Input.SerialMouse => "Ratón serie: carga MOUSE.COM (o el controlador de Windows) en este puerto",
+            Emu.Machine.Serial.HayesModem modem => modem.ListenError ?? (modem.Connected ? T("Módem: llamada en curso") : T("Módem: colgado")),
+            Emu.Machine.Serial.NullModemLink link => link.Problem ?? (link.Connected ? T("Null-modem: conectado") : T("Null-modem: esperando al otro extremo")),
+            Emu.Machine.Input.SerialMouse => T("Ratón serie: carga MOUSE.COM (o el controlador de Windows) en este puerto"),
             _ => null,
         };
     }

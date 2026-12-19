@@ -78,7 +78,7 @@ public sealed class PrinterSpool : IPrinterOutput
         {
             Directory.CreateDirectory(Folder);
             string extension = Format switch { PrintFormat.Pdf => ".pdf", PrintFormat.Text => ".txt", _ => ".prn" };
-            string path = UniquePath(Path.Combine(Folder, $"Impresión {DateTime.Now:yyyy-MM-dd HH.mm.ss}"), extension);
+            string path = UniquePath(Path.Combine(Folder, T($"Impresión {DateTime.Now:yyyy-MM-dd HH.mm.ss}")), extension);
             byte[] output = Format switch
             {
                 PrintFormat.Pdf => TextPdf.Create(PrinterText.Pages(data)),
@@ -91,7 +91,7 @@ public sealed class PrinterSpool : IPrinterOutput
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            JobSaved?.Invoke($"Error: no se pudo guardar la impresión ({ex.Message})");
+            JobSaved?.Invoke(T($"Error: no se pudo guardar la impresión ({ex.Message})"));
             return null;
         }
     }

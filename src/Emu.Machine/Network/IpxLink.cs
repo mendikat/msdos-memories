@@ -44,9 +44,9 @@ public sealed class IpxLink(IpxOptions options) : IDisposable
     /// <summary>Estado para mostrar.</summary>
     public string Status =>
         Error is { } error ? error
-        : _server is { } server ? server.Clients > 1 ? $"partida abierta con {server.Clients} equipos" : "partida abierta, esperando a los demás"
-        : _registered ? $"conectado a {Options.Host}"
-        : $"buscando a {Options.Host}";
+        : _server is { } server ? server.Clients > 1 ? T($"partida abierta con {server.Clients} equipos") : T("partida abierta, esperando a los demás")
+        : _registered ? T($"conectado a {Options.Host}")
+        : T($"buscando a {Options.Host}");
 
     /// <summary>Abre lo que falte y devuelve el siguiente paquete recibido (null si no hay).</summary>
     public byte[]? Receive()
@@ -114,7 +114,7 @@ public sealed class IpxLink(IpxOptions options) : IDisposable
                     if (!task.IsCompletedSuccessfully || task.Result.Length == 0)
                     {
                         _ = task.Exception; // se da por vista
-                        Error = $"no se encuentra el equipo {Options.Host}";
+                        Error = T($"no se encuentra el equipo {Options.Host}");
                         return;
                     }
                     Error = null;
@@ -127,7 +127,7 @@ public sealed class IpxLink(IpxOptions options) : IDisposable
         catch (SocketException ex)
         {
             Error = ex.SocketErrorCode is SocketError.AddressAlreadyInUse or SocketError.AccessDenied
-                ? $"el puerto UDP {Options.Port} está ocupado" : ex.Message;
+                ? T($"el puerto UDP {Options.Port} está ocupado") : ex.Message;
         }
     }
 

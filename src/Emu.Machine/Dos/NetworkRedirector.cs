@@ -145,7 +145,7 @@ public sealed class NetworkRedirector
         {
             if (drive.DriveIndex >= _dos.LastDrive)
             {
-                problem = $"{drive.Letter}: no disponible: DOS tiene LASTDRIVE={(char)('A' + _dos.LastDrive - 1)} (falta LASTDRIVE=Z en CONFIG.SYS)";
+                problem = T($"{drive.Letter}: no disponible: DOS tiene LASTDRIVE={(char)('A' + _dos.LastDrive - 1)} (falta LASTDRIVE=Z en CONFIG.SYS)");
                 continue;
             }
             EnsureCds(drive);

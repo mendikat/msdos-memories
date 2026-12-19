@@ -6,4 +6,8 @@
   <ItemGroup>
     <PackageReference Include="SharpCompress" Version="0.50.12" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Emu.Core\Emu.Core.csproj" />
+    <Using Include="Emu.Core.Lang" Static="true" />
+  </ItemGroup>
 </Project>

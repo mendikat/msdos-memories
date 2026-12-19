@@ -6,4 +6,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Emu.Core\Emu.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Using Include="Emu.Core.Lang" Static="true" />
+  </ItemGroup>
 </Project>

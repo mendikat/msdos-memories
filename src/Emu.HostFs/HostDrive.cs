@@ -77,7 +77,7 @@ public sealed class HostDrive
     /// <summary>Cambia el disco del CD-ROM (null = expulsar). La imagen anterior se cierra.</summary>
     public void SetImage(Iso9660Image? image)
     {
-        if (!IsCdRom) throw new InvalidOperationException("Solo las unidades de CD-ROM cambian de imagen.");
+        if (!IsCdRom) throw new InvalidOperationException(T("Solo las unidades de CD-ROM cambian de imagen."));
         lock (_isoEntries)
         {
             Image?.Dispose();

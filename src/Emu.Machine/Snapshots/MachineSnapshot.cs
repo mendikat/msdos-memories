@@ -100,9 +100,9 @@ public static class MachineSnapshot
     public static SnapshotInfo ReadInfo(Stream input)
     {
         using var zip = new ZipArchive(input, ZipArchiveMode.Read, leaveOpen: true);
-        var entry = zip.GetEntry("info.json") ?? throw new InvalidDataException("No es una instantánea de MS-DOS Memories.");
+        var entry = zip.GetEntry("info.json") ?? throw new InvalidDataException(T("No es una instantánea de MS-DOS Memories."));
         using var stream = entry.Open();
-        return JsonSerializer.Deserialize<SnapshotInfo>(stream, Json) ?? throw new InvalidDataException("Instantánea vacía.");
+        return JsonSerializer.Deserialize<SnapshotInfo>(stream, Json) ?? throw new InvalidDataException(T("Instantánea vacía."));
     }
 
     /// <summary>
@@ -113,10 +113,10 @@ public static class MachineSnapshot
     {
         using var zip = new ZipArchive(input, ZipArchiveMode.Read, leaveOpen: true);
         SnapshotInfo info;
-        using (var stream = (zip.GetEntry("info.json") ?? throw new InvalidDataException("No es una instantánea de MS-DOS Memories.")).Open())
-            info = JsonSerializer.Deserialize<SnapshotInfo>(stream, Json) ?? throw new InvalidDataException("Instantánea vacía.");
+        using (var stream = (zip.GetEntry("info.json") ?? throw new InvalidDataException(T("No es una instantánea de MS-DOS Memories."))).Open())
+            info = JsonSerializer.Deserialize<SnapshotInfo>(stream, Json) ?? throw new InvalidDataException(T("Instantánea vacía."));
         if (info.BuildId != ObjectGraph.BuildId)
-            throw new InvalidOperationException("La instantánea se guardó con otra versión del emulador y no se puede cargar con esta.");
+            throw new InvalidOperationException(T("La instantánea se guardó con otra versión del emulador y no se puede cargar con esta."));
 
         string? warning = null;
         IBlockDevice? hd = null, fd = null;
@@ -128,7 +128,7 @@ public static class MachineSnapshot
                 hd = openDisk(hdInfo);
                 RestoreDisk(zip, "disk-hd.bin", hd);
                 if (hd is not OverlayBlockDevice && hdInfo.Mode == DiskWriteMode.WriteThrough)
-                    warning = "El disco duro se escribe directamente: no ha vuelto a como estaba al guardar la instantánea.";
+                    warning = T("El disco duro se escribe directamente: no ha vuelto a como estaba al guardar la instantánea.");
             }
             if (info.Floppy is { } fdInfo)
             {
@@ -137,12 +137,12 @@ public static class MachineSnapshot
                     fd = openDisk(fdInfo);
                     RestoreDisk(zip, "disk-fd.bin", fd);
                 }
-                else warning ??= $"A: queda vacía: no existe {fdInfo.Path}";
+                else warning ??= T($"A: queda vacía: no existe {fdInfo.Path}");
             }
             foreach (var folder in info.Folders)
             {
                 if (!Directory.Exists(folder.Path))
-                    throw new DirectoryNotFoundException($"No existe la carpeta de {folder.Letter}: ({folder.Path}).");
+                    throw new DirectoryNotFoundException(T($"No existe la carpeta de {folder.Letter}: ({folder.Path})."));
                 drives.Add(new HostDrive(folder.Letter, folder.Path, folder.ReadOnly));
             }
             if (info.CdRom is { } cd)
@@ -153,7 +153,7 @@ public static class MachineSnapshot
                     try { iso = Iso9660Image.Open(cd.Image); }
                     catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
                     {
-                        warning ??= $"El CD-ROM queda vacío: no se pudo abrir {Path.GetFileName(cd.Image)}";
+                        warning ??= T($"El CD-ROM queda vacío: no se pudo abrir {Path.GetFileName(cd.Image)}");
                     }
                 }
                 drives.Add(HostDrive.CdRom(cd.Letter, iso));
@@ -161,7 +161,7 @@ public static class MachineSnapshot
 
             var resolver = new LoadResolver(hd, fd, drives);
             PcMachine machine;
-            using (var stream = (zip.GetEntry("machine.bin") ?? throw new InvalidDataException("La instantánea está incompleta.")).Open())
+            using (var stream = (zip.GetEntry("machine.bin") ?? throw new InvalidDataException(T("La instantánea está incompleta."))).Open())
                 machine = (PcMachine)ObjectGraph.Read(stream, resolver);
             return new LoadedSnapshot(machine, info, hd, fd, drives, warning ?? resolver.Warning);
         }
@@ -232,7 +232,7 @@ public static class MachineSnapshot
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
-                        Warning ??= $"No se pudo volver a abrir {Path.GetFileName(path)}: el programa lo verá vacío.";
+                        Warning ??= T($"No se pudo volver a abrir {Path.GetFileName(path)}: el programa lo verá vacío.");
                         return Stream.Null;
                     }
                 }

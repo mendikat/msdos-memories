@@ -41,12 +41,12 @@ public partial class MainWindow : Window
     static readonly string DebugBuildNote =
         typeof(Emu.Core.X86.Cpu).Assembly.GetCustomAttributes(typeof(DebuggableAttribute), false)
             .OfType<DebuggableAttribute>().Any(a => a.IsJITOptimizerDisabled)
-            ? " · compilación Debug (lenta): usa Release"
+            ? N(" · compilación Debug (lenta): usa Release")
             : "";
 
     /// <summary>netcoredbg (el depurador de la extensión de C#) desactiva las optimizaciones del JIT aunque se le pida que no.</summary>
     static string DebuggerNote => Debugger.IsAttached && DebugBuildNote.Length == 0
-        ? " · depurador conectado (~4 veces más lento): usa «rápido, sin depurador»"
+        ? T(" · depurador conectado (~4 veces más lento): usa «rápido, sin depurador»")
         : "";
     WriteableBitmap? _bitmap;
     double _lastFrameMs;
@@ -90,7 +90,6 @@ public partial class MainWindow : Window
         // por los menús y la barra de herramientas en vez de llegar a DOS.
         ComponentDispatcher.ThreadPreprocessMessage += PreprocessMessage;
 
-        foreach (var item in DosDownloadItems()) WinWorldMenu.Items.Add(item);
         LoadConfig();
         StartSession();
     }
@@ -165,15 +164,29 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageDialog.Show(this, $"No se pudo leer {_configPath}:\n{ex.Message}", "Configuración",
+            MessageDialog.Show(this, T($"No se pudo leer {_configPath}:\n{ex.Message}"), T("Configuración"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             _config = new EmulatorConfig();
         }
-        RefreshVersionMenu();
+        ApplyLanguage();
         _midi.Open(_config.Sound.MidiDevice);
         LoadSoundFont();
-        ApplySound();
         ApplyFilter();
+    }
+
+    /// <summary>
+    /// Pone el idioma de la configuración. Los textos del XAML cambian solos y casi todos los menús se rellenan al
+    /// abrirse: aquí se rehace lo que se escribe desde el código una sola vez.
+    /// </summary>
+    void ApplyLanguage()
+    {
+        LanguageSource.Instance.Language = _config.Language;
+        WinWorldMenu.Items.Clear();
+        foreach (var item in DosDownloadItems()) WinWorldMenu.Items.Add(item);
+        RefreshVersionMenu();
+        ApplySound();
+        UpdateRecordStatus();
+        RefreshStatus();
     }
 
     void ApplySound()
@@ -182,7 +195,7 @@ public partial class MainWindow : Window
         _audio.Muted = _config.Machine.Muted;
         _midi.Volume = _audio.Volume;
         _midi.Muted = _config.Machine.Muted;
-        MuteText.Text = _config.Machine.Muted ? "Silencio" : "Sonido";
+        MuteText.Text = _config.Machine.Muted ? T("Silencio") : T("Sonido");
         MuteGlyph.Text = _config.Machine.Muted ? "" : "";
         MuteGlyph.Foreground = (Brush)FindResource(_config.Machine.Muted ? "IconRed" : "IconCyan");
     }
@@ -207,7 +220,7 @@ public partial class MainWindow : Window
                 ConfigStore.Save(_config, _configPath);
             }
             _session.Runner.Faulted += ex => Dispatcher.BeginInvoke(() =>
-                ScreenMessage.Text = $"La emulación se ha detenido por un error:\n{ex.GetType().Name}: {ex.Message}");
+                ScreenMessage.Text = T($"La emulación se ha detenido por un error:\n{ex.GetType().Name}: {ex.Message}"));
             _audio.Source = _session.Machine.Mixer.Output;
             ConnectMidi();
             AttachSession();
@@ -215,7 +228,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             _session = null;
-            ScreenMessage.Text = $"No se pudo encender la máquina:\n{ex.Message}";
+            ScreenMessage.Text = T($"No se pudo encender la máquina:\n{ex.Message}");
         }
         _paused = false;
         RefreshStatus();
@@ -382,7 +395,7 @@ public partial class MainWindow : Window
     void EditMenu_Opened(object sender, RoutedEventArgs e)
     {
         bool text = _session != null && TextClipboard.TextSize(_session.Machine) != null;
-        CopyItem.Header = text || _session is null ? "_Copiar la pantalla (texto)" : "_Copiar la pantalla (imagen)";
+        CopyItem.Header = text || _session is null ? T("_Copiar la pantalla (texto)") : T("_Copiar la pantalla (imagen)");
         CopyItem.IsEnabled = _session != null;
         PasteItem.IsEnabled = _session != null && Clipboard.ContainsText();
         StopPasteItem.IsEnabled = _session != null && _session.Machine.Bios.IsTyping;
@@ -455,14 +468,14 @@ public partial class MainWindow : Window
             SoundMenu.Items.Add(new MenuItem { Header = error, IsEnabled = false, Icon = Glyph("", "IconYellow") });
             SoundMenu.Items.Add(new Separator());
         }
-        var mute = new MenuItem { Header = "_Silenciar", IsCheckable = true, IsChecked = _config.Machine.Muted, Icon = Glyph("", "IconRed") };
+        var mute = new MenuItem { Header = T("_Silenciar"), IsCheckable = true, IsChecked = _config.Machine.Muted, Icon = Glyph("", "IconRed") };
         mute.Click += MuteToggle_Click;
         SoundMenu.Items.Add(mute);
         SoundMenu.Items.Add(RecordAudioItem());
         SoundMenu.Items.Add(new Separator());
         foreach (int level in new[] { 25, 50, 80, 100 })
         {
-            var item = new MenuItem { Header = $"Volumen {level} %", IsCheckable = true, IsChecked = _config.Machine.Volume == level, Icon = Glyph("", "IconCyan") };
+            var item = new MenuItem { Header = T($"Volumen {level} %"), IsCheckable = true, IsChecked = _config.Machine.Volume == level, Icon = Glyph("", "IconCyan") };
             item.Click += (_, _) =>
             {
                 _config.Machine.Volume = level;
@@ -478,29 +491,29 @@ public partial class MainWindow : Window
         var blaster = new MenuItem
         {
             Header = "Sound _Blaster: " + (sound.SoundBlaster
-                ? $"{BlasterNames[sound.BlasterModel].Split(':')[0]} · {Literal(Blaster(sound))}"
-                : "no instalada"),
+                ? $"{T(BlasterNames[sound.BlasterModel]).Split(':')[0]} · {Literal(Blaster(sound))}"
+                : T("no instalada")),
             Icon = Glyph("", "IconYellow"),
         };
-        var blasterOn = new MenuItem { Header = "_Instalada", IsCheckable = true, IsChecked = sound.SoundBlaster };
+        var blasterOn = new MenuItem { Header = T("_Instalada"), IsCheckable = true, IsChecked = sound.SoundBlaster };
         blasterOn.Click += (_, _) => ChangeHardware(() => sound.SoundBlaster = !sound.SoundBlaster);
         blaster.Items.Add(blasterOn);
         blaster.Items.Add(new Separator());
         foreach (var (model, name) in BlasterNames)
-            AddChoice(blaster, name, sound.BlasterModel == model, () => ChangeHardware(() => sound.BlasterModel = model), sound.SoundBlaster);
+            AddChoice(blaster, T(name), sound.BlasterModel == model, () => ChangeHardware(() => sound.BlasterModel = model), sound.SoundBlaster);
         blaster.Items.Add(new Separator());
-        var port =new MenuItem { Header = $"_Puerto: {sound.BlasterPort:X}h", IsEnabled = sound.SoundBlaster };
+        var port =new MenuItem { Header = T($"_Puerto: {sound.BlasterPort:X}h"), IsEnabled = sound.SoundBlaster };
         foreach (int p in SoundConfig.BlasterPorts)
             AddChoice(port, $"{p:X}h", p == sound.BlasterPort, () => ChangeHardware(() => sound.BlasterPort = p));
         var irq = new MenuItem { Header = $"_IRQ: {sound.BlasterIrq}", IsEnabled = sound.SoundBlaster };
         foreach (int i in SoundConfig.BlasterIrqs)
-            AddChoice(irq, i == 2 ? "2 (en un AT llega como IRQ 9)" : $"{i}", i == sound.BlasterIrq, () => ChangeHardware(() => sound.BlasterIrq = i));
+            AddChoice(irq, i == 2 ? T("2 (en un AT llega como IRQ 9)") : $"{i}", i == sound.BlasterIrq, () => ChangeHardware(() => sound.BlasterIrq = i));
         var dma = new MenuItem { Header = $"_DMA: {sound.BlasterDma}", IsEnabled = sound.SoundBlaster };
         foreach (int d in SoundConfig.BlasterDmas)
             AddChoice(dma, $"{d}", d == sound.BlasterDma, () => ChangeHardware(() => sound.BlasterDma = d));
         var highDma = new MenuItem
         {
-            Header = $"DMA de _16 bits: {sound.BlasterHighDma}",
+            Header = T($"DMA de _16 bits: {sound.BlasterHighDma}"),
             IsEnabled = sound.SoundBlaster && sound.BlasterModel == SoundBlasterModel.Sb16,
         };
         foreach (int d in SoundConfig.BlasterHighDmas)
@@ -515,19 +528,19 @@ public partial class MainWindow : Window
         {
             Header = "_Gravis Ultrasound: " + (sound.Gus
                 ? Literal(Emu.Machine.Dos.AutoexecPatcher.UltrasndLine(sound.GusPort, sound.GusIrq, sound.GusDma)[4..])
-                : "no instalada"),
+                : T("no instalada")),
             Icon = Glyph("", "IconGreen"),
         };
-        var gusOn = new MenuItem { Header = "_Instalada (1 MB, 32 voces)", IsCheckable = true, IsChecked = sound.Gus };
+        var gusOn = new MenuItem { Header = T("_Instalada (1 MB, 32 voces)"), IsCheckable = true, IsChecked = sound.Gus };
         gusOn.Click += (_, _) => ChangeHardware(() => sound.Gus = !sound.Gus);
         gus.Items.Add(gusOn);
         gus.Items.Add(new Separator());
-        var gusPort = new MenuItem { Header = $"_Puerto: {sound.GusPort:X}h", IsEnabled = sound.Gus };
+        var gusPort = new MenuItem { Header = T($"_Puerto: {sound.GusPort:X}h"), IsEnabled = sound.Gus };
         foreach (int p in SoundConfig.GusPorts)
             AddChoice(gusPort, $"{p:X}h", p == sound.GusPort, () => ChangeHardware(() => sound.GusPort = p));
         var gusIrq = new MenuItem { Header = $"_IRQ: {sound.GusIrq}", IsEnabled = sound.Gus };
         foreach (int i in SoundConfig.GusIrqs)
-            AddChoice(gusIrq, i == 2 ? "2 (en un AT llega como IRQ 9)" : $"{i}", i == sound.GusIrq, () => ChangeHardware(() => sound.GusIrq = i));
+            AddChoice(gusIrq, i == 2 ? T("2 (en un AT llega como IRQ 9)") : $"{i}", i == sound.GusIrq, () => ChangeHardware(() => sound.GusIrq = i));
         var gusDma = new MenuItem { Header = $"_DMA: {sound.GusDma}", IsEnabled = sound.Gus };
         foreach (int d in SoundConfig.GusDmas)
             AddChoice(gusDma, $"{d}", d == sound.GusDma, () => ChangeHardware(() => sound.GusDma = d));
@@ -537,29 +550,29 @@ public partial class MainWindow : Window
         SoundMenu.Items.Add(gus);
 
         bool opl3 = sound.SoundBlaster && sound.BlasterModel != SoundBlasterModel.Sb2;
-        var adlib = new MenuItem { Header = opl3 ? "_AdLib (música FM OPL3 en 388h)" : "_AdLib (música FM OPL2 en 388h)", IsCheckable = true, IsChecked = sound.Adlib, Icon = Glyph("", "IconGreen") };
+        var adlib = new MenuItem { Header = opl3 ? T("_AdLib (música FM OPL3 en 388h)") : T("_AdLib (música FM OPL2 en 388h)"), IsCheckable = true, IsChecked = sound.Adlib, Icon = Glyph("", "IconGreen") };
         adlib.Click += (_, _) => ChangeHardware(() => sound.Adlib = !sound.Adlib);
         SoundMenu.Items.Add(adlib);
 
         // MIDI: la interfaz MPU-401 y el sintetizador de Windows por el que suena
-        string device = sound.UseSoundFont && _soundFont != null ? Path.GetFileName(sound.SoundFont!) : sound.MidiDevice ?? "sintetizador de Windows";
+        string device = sound.UseSoundFont && _soundFont != null ? Path.GetFileName(sound.SoundFont!) : sound.MidiDevice ?? T("sintetizador de Windows");
         var midi = new MenuItem
         {
-            Header = "_MIDI: " + (sound.Mpu401 ? $"MPU-401 → {Literal(device)}" : "sin MPU-401"),
+            Header = "_MIDI: " + (sound.Mpu401 ? $"MPU-401 → {Literal(device)}" : T("sin MPU-401")),
             Icon = Glyph("", "IconCyan"),
         };
-        var mpu = new MenuItem { Header = "_MPU-401 instalada (330h, modo UART)", IsCheckable = true, IsChecked = sound.Mpu401 };
+        var mpu = new MenuItem { Header = T("_MPU-401 instalada (330h, modo UART)"), IsCheckable = true, IsChecked = sound.Mpu401 };
         mpu.Click += (_, _) => ChangeHardware(() => sound.Mpu401 = !sound.Mpu401);
         midi.Items.Add(mpu);
         midi.Items.Add(new Separator());
-        midi.Items.Add(new MenuItem { Header = "Salida (se cambia al momento):", IsEnabled = false });
+        midi.Items.Add(new MenuItem { Header = T("Salida (se cambia al momento):"), IsEnabled = false });
         if (sound.SoundFont is { } font)
             AddChoice(midi, $"SoundFont: {Literal(Path.GetFileName(font))}", sound.UseSoundFont, () => SetSoundFont(font));
-        var chooseFont = new MenuItem { Header = "_Elegir una SoundFont (.sf2)...", Icon = Glyph("\uE8E5", "IconGreen") };
+        var chooseFont = new MenuItem { Header = T("_Elegir una SoundFont (.sf2)..."), Icon = Glyph("\uE8E5", "IconGreen") };
         chooseFont.Click += (_, _) => ChooseSoundFont();
         midi.Items.Add(chooseFont);
         midi.Items.Add(new Separator());
-        AddChoice(midi, "Sintetizador de Windows (asignador MIDI)", !sound.UseSoundFont && sound.MidiDevice is null, () => SetMidiDevice(null));
+        AddChoice(midi, T("Sintetizador de Windows (asignador MIDI)"), !sound.UseSoundFont && sound.MidiDevice is null, () => SetMidiDevice(null));
         foreach (string name in MidiOutput.Devices())
             AddChoice(midi, name, !sound.UseSoundFont && sound.MidiDevice == name, () => SetMidiDevice(name));
         SoundMenu.Items.Add(midi);
@@ -571,15 +584,15 @@ public partial class MainWindow : Window
         if (_session != null)
         {
             SoundMenu.Items.Add(new Separator());
-            SoundMenu.Items.Add(new MenuItem { Header = Literal("Ahora: " + DescribeSound(_session.Machine.Options)), IsEnabled = false });
+            SoundMenu.Items.Add(new MenuItem { Header = Literal(T("Ahora: ") + DescribeSound(_session.Machine.Options)), IsEnabled = false });
         }
     }
 
     static readonly Dictionary<SoundBlasterModel, string> BlasterNames = new()
     {
-        [SoundBlasterModel.Sb16] = "16: 16 bits estéreo, OPL3 (la de DOSBox)",
-        [SoundBlasterModel.SbPro2] = "Pro 2: 8 bits estéreo, OPL3",
-        [SoundBlasterModel.Sb2] = "2.0: 8 bits mono, OPL2",
+        [SoundBlasterModel.Sb16] = N("16: 16 bits estéreo, OPL3 (la de DOSBox)"),
+        [SoundBlasterModel.SbPro2] = N("Pro 2: 8 bits estéreo, OPL3"),
+        [SoundBlasterModel.Sb2] = N("2.0: 8 bits mono, OPL2"),
     };
 
     static string Blaster(SoundConfig s) => Emu.Hardware.Audio.SoundBlaster.BlasterVariable(
@@ -589,11 +602,11 @@ public partial class MainWindow : Window
     {
         var parts = new List<string>();
         if (o.SoundBlaster)
-            parts.Add($"Sound Blaster {BlasterNames[o.BlasterModel].Split(':')[0]} ({Emu.Hardware.Audio.SoundBlaster.BlasterVariable(o.BlasterPort, o.BlasterIrq, o.BlasterDma, o.BlasterModel, o.BlasterHighDma, o.Mpu401)})");
+            parts.Add($"Sound Blaster {T(BlasterNames[o.BlasterModel]).Split(':')[0]} ({Emu.Hardware.Audio.SoundBlaster.BlasterVariable(o.BlasterPort, o.BlasterIrq, o.BlasterDma, o.BlasterModel, o.BlasterHighDma, o.Mpu401)})");
         if (o.Adlib) parts.Add(o.SoundBlaster && o.BlasterModel != SoundBlasterModel.Sb2 ? "AdLib (OPL3)" : "AdLib");
         if (o.Gus) parts.Add($"Gravis Ultrasound ({o.GusPort:X}h, IRQ {o.GusIrq}, DMA {o.GusDma})");
         if (o.Mpu401) parts.Add("MPU-401");
-        parts.Add("altavoz");
+        parts.Add(T("altavoz"));
         return string.Join(" · ", parts);
     }
 
@@ -704,7 +717,7 @@ public partial class MainWindow : Window
         if (DisplayModes.Current(device) == wanted) return;
         if (DisplayModes.Apply(device, wanted.Width, wanted.Height) is { } error)
         {
-            MessageDialog.Show(this, error + "\nSe usa la resolución del escritorio.", "Pantalla completa",
+            MessageDialog.Show(this, error + T("\nSe usa la resolución del escritorio."), T("Pantalla completa"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
@@ -739,7 +752,7 @@ public partial class MainWindow : Window
     {
         if (!OpenedItself(sender, e)) return;
         DisplayMenu.Items.Clear();
-        var full = new MenuItem { Header = "Pantalla _completa", InputGestureText = "F11", Icon = Glyph("", "IconGreen") };
+        var full = new MenuItem { Header = T("Pantalla _completa"), InputGestureText = "F11", Icon = Glyph("", "IconGreen") };
         full.Click += FullScreen_Click;
         DisplayMenu.Items.Add(full);
 
@@ -749,26 +762,26 @@ public partial class MainWindow : Window
         var chosen = DisplayConfig.ParseResolution(_config.Display.FullScreenResolution);
         var resolution = new MenuItem
         {
-            Header = "_Resolución en pantalla completa: " + (chosen is { } c ? $"{c.Width} × {c.Height}" : "la del escritorio"),
+            Header = T("_Resolución en pantalla completa: ") + (chosen is { } c ? $"{c.Width} × {c.Height}" : T("la del escritorio")),
             Icon = Glyph("", "IconCyan"),
         };
-        AddChoice(resolution, desktop is { } d ? $"La del escritorio ({d.Width} × {d.Height})" : "La del escritorio", chosen is null,
+        AddChoice(resolution, desktop is { } d ? T($"La del escritorio ({d.Width} × {d.Height})") : T("La del escritorio"), chosen is null,
             () => SetFullScreenResolution(null));
         resolution.Items.Add(new Separator());
         var available = DisplayModes.Available(device);
         foreach (var (w, h) in available)
             AddChoice(resolution, $"{w} × {h}{AspectName(w, h)}", chosen == (w, h), () => SetFullScreenResolution($"{w}x{h}"));
         if (chosen is { } missing && !available.Contains(missing))
-            AddChoice(resolution, $"{missing.Width} × {missing.Height} (este monitor no la tiene)", true, () => { }, enabled: false);
+            AddChoice(resolution, T($"{missing.Width} × {missing.Height} (este monitor no la tiene)"), true, () => { }, enabled: false);
         DisplayMenu.Items.Add(resolution);
 
         var fit = new MenuItem
         {
-            Header = "_Imagen en pantalla completa: " + (_config.Display.FullScreenStretch ? "toda la pantalla" : "proporción 4:3"),
+            Header = T("_Imagen en pantalla completa: ") + (_config.Display.FullScreenStretch ? T("toda la pantalla") : T("proporción 4:3")),
             Icon = Glyph("", "IconCyan"),
         };
-        AddChoice(fit, "Estirada a toda la pantalla", _config.Display.FullScreenStretch, () => SetFullScreenStretch(true));
-        AddChoice(fit, "Con su proporción 4:3 (bandas negras en monitores panorámicos)", !_config.Display.FullScreenStretch,
+        AddChoice(fit, T("Estirada a toda la pantalla"), _config.Display.FullScreenStretch, () => SetFullScreenStretch(true));
+        AddChoice(fit, T("Con su proporción 4:3 (bandas negras en monitores panorámicos)"), !_config.Display.FullScreenStretch,
             () => SetFullScreenStretch(false));
         DisplayMenu.Items.Add(fit);
 
@@ -778,74 +791,74 @@ public partial class MainWindow : Window
         var scheme = TextSchemes.FirstOrDefault(s => SameColor(s.Background, bg) && SameColor(s.Foreground, fg));
         var colors = new MenuItem
         {
-            Header = "C_olores del texto: " + (scheme.Name ?? "personalizados"),
+            Header = T("C_olores del texto: ") + T(scheme.Name ?? N("personalizados")),
             Icon = Swatch(bg ?? "#000000", fg ?? "#AAAAAA"),
         };
         foreach (var s in TextSchemes)
         {
             var item = new MenuItem
             {
-                Header = Literal(s.Name), IsCheckable = true, IsChecked = s.Name == scheme.Name,
+                Header = Literal(T(s.Name)), IsCheckable = true, IsChecked = s.Name == scheme.Name,
                 Icon = Swatch(s.Background ?? "#000000", s.Foreground ?? "#AAAAAA"),
             };
             item.Click += (_, _) => SetTextColors(s.Background, s.Foreground);
             colors.Items.Add(item);
         }
         colors.Items.Add(new Separator());
-        colors.Items.Add(ColorChoices("Color de _fondo", BackgroundColors, bg, "#000000", c => SetTextColors(c, _config.Display.TextForeground)));
-        colors.Items.Add(ColorChoices("Color del _texto", ForegroundColors, fg, "#AAAAAA", c => SetTextColors(_config.Display.TextBackground, c)));
+        colors.Items.Add(ColorChoices(T("Color de _fondo"), BackgroundColors, bg, "#000000", c => SetTextColors(c, _config.Display.TextForeground)));
+        colors.Items.Add(ColorChoices(T("Color del _texto"), ForegroundColors, fg, "#AAAAAA", c => SetTextColors(_config.Display.TextBackground, c)));
         colors.Items.Add(new Separator());
         colors.Items.Add(new MenuItem
         {
-            Header = "Cambia el negro y el gris del texto normal de DOS; los programas en color y los gráficos no cambian",
+            Header = T("Cambia el negro y el gris del texto normal de DOS; los programas en color y los gráficos no cambian"),
             IsEnabled = false,
         });
         DisplayMenu.Items.Add(colors);
 
         // Tarjeta de vídeo que ve el software
         DisplayMenu.Items.Add(new Separator());
-        var adapter = new MenuItem { Header = $"_Tarjeta de vídeo: {AdapterNames[_config.Display.Adapter].Split(':')[0]}", Icon = Glyph("", "IconYellow") };
+        var adapter = new MenuItem { Header = T($"_Tarjeta de vídeo: {T(AdapterNames[_config.Display.Adapter]).Split(':')[0]}"), Icon = Glyph("", "IconYellow") };
         foreach (var (kind, name) in AdapterNames)
-            AddChoice(adapter, name, _config.Display.Adapter == kind, () => ChangeHardware(() => _config.Display.Adapter = kind));
+            AddChoice(adapter, T(name), _config.Display.Adapter == kind, () => ChangeHardware(() => _config.Display.Adapter = kind));
         DisplayMenu.Items.Add(adapter);
         AddDisplayExtras();
     }
 
     static readonly Dictionary<VideoAdapter, string> AdapterNames = new()
     {
-        [VideoAdapter.Svga] = "SVGA: VGA con BIOS VESA (256 colores hasta 1024 × 768)",
-        [VideoAdapter.S3Trio64] = "S3 Trio64: VESA 2.0, color de 16 y 32 bits, acelerador 2D (para Windows 3.x)",
-        [VideoAdapter.Vga] = "VGA: 320 × 200 en 256 colores y 640 × 480 en 16",
-        [VideoAdapter.Ega] = "EGA: 640 × 350 en 16 colores, texto de 8 × 14",
-        [VideoAdapter.Cga] = "CGA: 320 × 200 en 4 colores, texto de 8 × 8",
-        [VideoAdapter.Tandy] = "Tandy 1000: 320 × 200 en 16 colores y sonido de 3 voces (también PCjr)",
-        [VideoAdapter.Hercules] = "Hercules: monocroma, texto y gráficos de 720 × 348",
+        [VideoAdapter.Svga] = N("SVGA: VGA con BIOS VESA (256 colores hasta 1024 × 768)"),
+        [VideoAdapter.S3Trio64] = N("S3 Trio64: VESA 2.0, color de 16 y 32 bits, acelerador 2D (para Windows 3.x)"),
+        [VideoAdapter.Vga] = N("VGA: 320 × 200 en 256 colores y 640 × 480 en 16"),
+        [VideoAdapter.Ega] = N("EGA: 640 × 350 en 16 colores, texto de 8 × 14"),
+        [VideoAdapter.Cga] = N("CGA: 320 × 200 en 4 colores, texto de 8 × 8"),
+        [VideoAdapter.Tandy] = N("Tandy 1000: 320 × 200 en 16 colores y sonido de 3 voces (también PCjr)"),
+        [VideoAdapter.Hercules] = N("Hercules: monocroma, texto y gráficos de 720 × 348"),
     };
 
     /// <summary>Combinaciones de fondo y texto (null = el color original de DOS).</summary>
     static readonly (string Name, string? Background, string? Foreground)[] TextSchemes =
     [
-        ("Original: gris sobre negro", null, null),
-        ("Blanco sobre negro", null, "#FFFFFF"),
-        ("Fósforo verde", "#001400", "#33FF66"),
-        ("Fósforo ámbar", "#140A00", "#FFB000"),
-        ("Fósforo blanco", "#101418", "#E8F0FF"),
-        ("Blanco sobre azul", "#0000AA", "#FFFFFF"),
-        ("Amarillo sobre azul", "#0000AA", "#FFFF55"),
-        ("Papel: negro sobre blanco", "#F0F0E8", "#000000"),
+        (N("Original: gris sobre negro"), null, null),
+        (N("Blanco sobre negro"), null, "#FFFFFF"),
+        (N("Fósforo verde"), "#001400", "#33FF66"),
+        (N("Fósforo ámbar"), "#140A00", "#FFB000"),
+        (N("Fósforo blanco"), "#101418", "#E8F0FF"),
+        (N("Blanco sobre azul"), "#0000AA", "#FFFFFF"),
+        (N("Amarillo sobre azul"), "#0000AA", "#FFFF55"),
+        (N("Papel: negro sobre blanco"), "#F0F0E8", "#000000"),
     ];
 
     static readonly (string Name, string? Color)[] BackgroundColors =
     [
-        ("Negro (original)", null), ("Gris muy oscuro", "#202020"), ("Azul marino", "#000040"), ("Azul", "#0000AA"),
-        ("Verde muy oscuro", "#001400"), ("Marrón muy oscuro", "#140A00"), ("Granate", "#400000"), ("Morado", "#300040"),
-        ("Gris claro", "#C0C0C0"), ("Blanco", "#F0F0E8"),
+        (N("Negro (original)"), null), (N("Gris muy oscuro"), "#202020"), (N("Azul marino"), "#000040"), (N("Azul"), "#0000AA"),
+        (N("Verde muy oscuro"), "#001400"), (N("Marrón muy oscuro"), "#140A00"), (N("Granate"), "#400000"), (N("Morado"), "#300040"),
+        (N("Gris claro"), "#C0C0C0"), (N("Blanco"), "#F0F0E8"),
     ];
 
     static readonly (string Name, string? Color)[] ForegroundColors =
     [
-        ("Gris claro (original)", null), ("Blanco", "#FFFFFF"), ("Verde fósforo", "#33FF66"), ("Ámbar", "#FFB000"),
-        ("Amarillo", "#FFFF55"), ("Cian", "#55FFFF"), ("Gris oscuro", "#555555"), ("Azul", "#0000AA"), ("Negro", "#000000"),
+        (N("Gris claro (original)"), null), (N("Blanco"), "#FFFFFF"), (N("Verde fósforo"), "#33FF66"), (N("Ámbar"), "#FFB000"),
+        (N("Amarillo"), "#FFFF55"), (N("Cian"), "#55FFFF"), (N("Gris oscuro"), "#555555"), (N("Azul"), "#0000AA"), (N("Negro"), "#000000"),
     ];
 
     static bool SameColor(string? a, string? b) => DisplayConfig.ParseColor(a) == DisplayConfig.ParseColor(b);
@@ -857,14 +870,14 @@ public partial class MainWindow : Window
         {
             var item = new MenuItem
             {
-                Header = Literal(name), IsCheckable = true, IsChecked = SameColor(color, current),
+                Header = Literal(T(name)), IsCheckable = true, IsChecked = SameColor(color, current),
                 Icon = Swatch(color ?? original, null),
             };
             item.Click += (_, _) => set(color);
             menu.Items.Add(item);
         }
         if (!choices.Any(c => SameColor(c.Color, current)))
-            menu.Items.Add(new MenuItem { Header = $"{current} (de config.json)", IsCheckable = true, IsChecked = true, IsEnabled = false });
+            menu.Items.Add(new MenuItem { Header = T($"{current} (de config.json)"), IsCheckable = true, IsChecked = true, IsEnabled = false });
         return menu;
     }
 
@@ -933,8 +946,8 @@ public partial class MainWindow : Window
         ConfigStore.Save(_config, _configPath);
         if (_session is null) return;
         var answer = MessageDialog.Show(this,
-            "El cambio se aplica al reiniciar la máquina. Se perderá lo que no esté guardado en DOS.\n\n¿Reiniciarla ahora?",
-            "Cambio de hardware", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            T("El cambio se aplica al reiniciar la máquina. Se perderá lo que no esté guardado en DOS.\n\n¿Reiniciarla ahora?"),
+            T("Cambio de hardware"), MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer == MessageBoxResult.Yes) StartSession();
     }
 
@@ -948,7 +961,7 @@ public partial class MainWindow : Window
         foreach (var (key, profile) in _config.Profiles)
         {
             var paths = new List<string>();
-            if (profile.HardDisk is { } hd) paths.Add($"C: {hd}{(File.Exists(hd) ? "" : "  (no existe)")}");
+            if (profile.HardDisk is { } hd) paths.Add($"C: {hd}{(File.Exists(hd) ? "" : T("  (no existe)"))}");
             paths.AddRange(profile.Floppies.Select(f => $"A: {f}"));
             var item = new MenuItem
             {
@@ -956,31 +969,31 @@ public partial class MainWindow : Window
                 IsCheckable = true,
                 IsChecked = key == _config.ActiveProfile,
                 Tag = key,
-                ToolTip = paths.Count > 0 ? string.Join("\n", paths) : "Sin imágenes",
+                ToolTip = paths.Count > 0 ? string.Join("\n", paths) : T("Sin imágenes"),
                 Icon = Glyph("", "IconMagenta"),
             };
             item.Click += VersionItem_Click;
             VersionMenu.Items.Add(item);
         }
-        if (VersionMenu.Items.Count == 0) VersionMenu.Items.Add(new MenuItem { Header = "(no hay versiones)", IsEnabled = false });
+        if (VersionMenu.Items.Count == 0) VersionMenu.Items.Add(new MenuItem { Header = T("(no hay versiones)"), IsEnabled = false });
         VersionMenu.Items.Add(new Separator());
 
-        var add = new MenuItem { Header = "_Añadir una versión...", Icon = Glyph("", "IconGreen"), ToolTip = "Elige la imagen de disco duro (o los disquetes) de la nueva versión" };
+        var add = new MenuItem { Header = T("_Añadir una versión..."), Icon = Glyph("", "IconGreen"), ToolTip = T("Elige la imagen de disco duro (o los disquetes) de la nueva versión") };
         add.Click += (_, _) => OpenVersionSettings(addVersion: true);
         VersionMenu.Items.Add(add);
 
         string activeName = _config.Active is { } active && !string.IsNullOrEmpty(active.DisplayName) ? active.DisplayName : _config.ActiveProfile;
         var remove = new MenuItem
         {
-            Header = Literal($"Eliminar «{activeName}»..."),
+            Header = Literal(T($"Eliminar «{activeName}»...")),
             Icon = Glyph("", "IconRed"),
             IsEnabled = _config.Profiles.Count > 1 && _config.Active != null,
-            ToolTip = "Quita la versión de la lista; las imágenes no se borran",
+            ToolTip = T("Quita la versión de la lista; las imágenes no se borran"),
         };
         remove.Click += (_, _) => DeleteActiveVersion();
         VersionMenu.Items.Add(remove);
 
-        var manage = new MenuItem { Header = "_Gestionar versiones...", Icon = Glyph("", "IconGray") };
+        var manage = new MenuItem { Header = T("_Gestionar versiones..."), Icon = Glyph("", "IconGray") };
         manage.Click += (_, _) => OpenVersionSettings(addVersion: false);
         VersionMenu.Items.Add(manage);
     }
@@ -997,8 +1010,8 @@ public partial class MainWindow : Window
         if (_config.Active is not { } active || _config.Profiles.Count <= 1) return;
         string name = string.IsNullOrEmpty(active.DisplayName) ? _config.ActiveProfile : active.DisplayName;
         if (MessageDialog.Show(this,
-                $"¿Eliminar la versión «{name}»? Las imágenes de disco no se borran. La máquina se reiniciará con otra versión.",
-                "Versiones", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+                T($"¿Eliminar la versión «{name}»? Las imágenes de disco no se borran. La máquina se reiniciará con otra versión."),
+                T("Versiones"), MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         _config.Profiles.Remove(_config.ActiveProfile);
         _config.ActiveProfile = _config.Profiles.Keys.First();
         ConfigStore.Save(_config, _configPath);
@@ -1046,13 +1059,13 @@ public partial class MainWindow : Window
         if (recent.Count > 0)
         {
             if (items.Count > 0) items.Add(new Separator());
-            items.Add(new MenuItem { Header = "Recientes", IsEnabled = false });
+            items.Add(new MenuItem { Header = T("Recientes"), IsEnabled = false });
             foreach (string path in recent) items.Add(Entry(path));
         }
-        if (items.Count == 0) items.Add(new MenuItem { Header = "(no hay imágenes)", IsEnabled = false });
+        if (items.Count == 0) items.Add(new MenuItem { Header = T("(no hay imágenes)"), IsEnabled = false });
         items.Add(new Separator());
 
-        var eject = new MenuItem { Header = "_Expulsar", IsEnabled = current != null, Icon = Glyph("", "IconRed") };
+        var eject = new MenuItem { Header = T("_Expulsar"), IsEnabled = current != null, Icon = Glyph("", "IconRed") };
         eject.Click += EjectFloppy_Click;
         items.Add(eject);
         return items;
@@ -1065,14 +1078,31 @@ public partial class MainWindow : Window
         ApplyConfig(dialog.Config);
     }
 
-    /// <summary>Guarda una configuración nueva y reinicia la máquina con ella.</summary>
+    /// <summary>Guarda una configuración nueva y reinicia la máquina con ella (salvo si solo cambia el idioma).</summary>
     void ApplyConfig(EmulatorConfig config)
     {
+        if (OnlyLanguageDiffers(config))
+        {
+            _config.Language = config.Language;
+            ConfigStore.Save(_config, _configPath);
+            if (_session is null) ScreenMessage.Text = ""; // estaba en el idioma anterior
+            ApplyLanguage();
+            return;
+        }
         StopSession(); // libera las imágenes antes de guardar
         _config = config;
         ConfigStore.Save(_config, _configPath);
-        RefreshVersionMenu();
+        ApplyLanguage();
         StartSession();
+    }
+
+    /// <summary>Solo ha cambiado el idioma: no hace falta reiniciar la máquina.</summary>
+    bool OnlyLanguageDiffers(EmulatorConfig config)
+    {
+        if (config.Language == _config.Language) return false;
+        var copy = ConfigStore.Deserialize(ConfigStore.Serialize(config));
+        copy.Language = _config.Language;
+        return ConfigStore.Serialize(copy) == ConfigStore.Serialize(_config);
     }
 
     /// <summary>
@@ -1084,22 +1114,22 @@ public partial class MainWindow : Window
         var profile = _config.Active;
         if (profile?.HardDisk is not { } image || profile.BootFromFloppy)
         {
-            MessageDialog.Show(this, "La versión activa no arranca de un disco duro: elige primero una versión de MS-DOS con disco C:.",
-                "Instalar Windows", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageDialog.Show(this, T("La versión activa no arranca de un disco duro: elige primero una versión de MS-DOS con disco C:."),
+                T("Instalar Windows"), MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         if (_config.WriteMode == Emu.Storage.DiskWriteMode.Discard)
         {
-            MessageDialog.Show(this, "Los cambios del disco se descartan al apagar, así que la instalación se perdería. " +
-                "Cambia el modo de escritura en Configuración para guardar los cambios.",
-                "Instalar Windows", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageDialog.Show(this, T("Los cambios del disco se descartan al apagar, así que la instalación se perdería. " +
+                "Cambia el modo de escritura en Configuración para guardar los cambios."),
+                T("Instalar Windows"), MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
         var open = new OpenFileDialog
         {
-            Title = "Disquetes de instalación de Windows 3.x",
-            Filter = "Disquetes o archivos comprimidos (*.7z;*.zip;*.rar;*.img;*.ima;*.vfd;*.flp)|*.7z;*.zip;*.rar;*.img;*.ima;*.vfd;*.flp|Todos los ficheros (*.*)|*.*",
+            Title = T("Disquetes de instalación de Windows 3.x"),
+            Filter = T("Disquetes o archivos comprimidos (*.7z;*.zip;*.rar;*.img;*.ima;*.vfd;*.flp)|*.7z;*.zip;*.rar;*.img;*.ima;*.vfd;*.flp|Todos los ficheros (*.*)|*.*"),
             Multiselect = true,
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) is { } home && Directory.Exists(Path.Combine(home, "Downloads"))
                 ? Path.Combine(home, "Downloads") : null,
@@ -1110,22 +1140,22 @@ public partial class MainWindow : Window
         Dictionary<string, byte[]> files;
         try
         {
-            files = ProgressDialog.Run(this, "Instalar Windows", "Descomprimiendo los disquetes...",
+            files = ProgressDialog.Run(this, T("Instalar Windows"), T("Descomprimiendo los disquetes..."),
                 dialog => Emu.Storage.InstallSourceReader.Read(open.FileNames, (name, part) => dialog.Report(null, name, part)));
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException)
         {
-            MessageDialog.Show(this, $"No se pudieron leer los disquetes:\n{ex.Message}", "Instalar Windows", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageDialog.Show(this, T($"No se pudieron leer los disquetes:\n{ex.Message}"), T("Instalar Windows"), MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
 
         string where = _config.WriteMode == Emu.Storage.DiskWriteMode.Overlay
-            ? "Se escribe en los cambios del disco; la imagen original no se toca."
-            : "El modo de escritura es directo: se escribe en la propia imagen.";
+            ? T("Se escribe en los cambios del disco; la imagen original no se toca.")
+            : T("El modo de escritura es directo: se escribe en la propia imagen.");
         if (MessageDialog.Show(this,
-                $"Se copiarán {files.Count} ficheros de los discos ({files.Values.Sum(d => (long)d.Length) / (1024 * 1024.0):F1} MB) a " +
-                $"C:\\WININST de «{profile.DisplayName}» (así el instalador no pide cambiar de disquete) y se añadirá HIMEM.SYS a CONFIG.SYS si falta. " + where + "\n\nLa máquina se reinicia. ¿Continuar?",
-                "Instalar Windows", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                T($"Se copiarán {files.Count} ficheros de los discos ({files.Values.Sum(d => (long)d.Length) / (1024 * 1024.0):F1} MB) a " +
+                $"C:\\WININST de «{profile.DisplayName}» (así el instalador no pide cambiar de disquete) y se añadirá HIMEM.SYS a CONFIG.SYS si falta. ") + where + T("\n\nLa máquina se reinicia. ¿Continuar?"),
+                T("Instalar Windows"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
 
         StopSession(); // el disco no puede estar abierto por la máquina mientras se escribe
         WindowsInstaller.SetupStage? result = null;
@@ -1134,7 +1164,7 @@ public partial class MainWindow : Window
         string overlays = Path.Combine(_dataDir, "overlays");
         try
         {
-            result = ProgressDialog.Run(this, "Instalar Windows", @"Copiando los ficheros a C:\WININST...", dialog =>
+            result = ProgressDialog.Run(this, T("Instalar Windows"), T(@"Copiando los ficheros a C:\WININST..."), dialog =>
             {
                 using var disk = Emu.Storage.DiskImage.Open(image, writeMode, overlays);
                 return WindowsInstaller.StageSetup(disk, files, (name, part) => dialog.Report(null, name, part));
@@ -1148,18 +1178,18 @@ public partial class MainWindow : Window
 
         if (result is not { } stage)
         {
-            MessageDialog.Show(this, $"No se pudo preparar la instalación: {error}", "Instalar Windows", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageDialog.Show(this, T($"No se pudo preparar la instalación: {error}"), T("Instalar Windows"), MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
         string cpuNote = _config.Machine.Cpu < Emu.Core.X86.CpuModel.I80386
-            ? "\n\nCambia la CPU a 386 o 486 en Configuración: en el emulador Windows se ha probado en modo 386 mejorado."
+            ? T("\n\nCambia la CPU a 386 o 486 en Configuración: en el emulador Windows se ha probado en modo 386 mejorado.")
             : "";
         MessageDialog.Show(this,
-            $"Copiados {stage.Files} ficheros a C:\\WININST." + (stage.ConfigChange is { } c ? $"\n{c}" : "") +
-            $"\n\nCuando aparezca el prompt de DOS escribe:\n\n    {stage.Command}\n\n" +
-            "y sigue el programa de instalación (instala en C:\\WINDOWS). Al acabar puedes borrar los ficheros de instalación con " +
-            "DELTREE C:\\WININST. Después: CD \\WINDOWS y WIN." + cpuNote,
-            "Instalar Windows", MessageBoxButton.OK, MessageBoxImage.Information);
+            T($"Copiados {stage.Files} ficheros a C:\\WININST.") + (stage.ConfigChange is { } c ? $"\n{c}" : "") +
+            T($"\n\nCuando aparezca el prompt de DOS escribe:\n\n    {stage.Command}\n\n" +
+            $"y sigue el programa de instalación (instala en C:\\WINDOWS). Al acabar puedes borrar los ficheros de instalación con " +
+            $"DELTREE C:\\WININST. Después: CD \\WINDOWS y WIN.") + cpuNote,
+            T("Instalar Windows"), MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     const string WinWorldWindowsUrl = "https://winworldpc.com/product/windows-3/311";
@@ -1167,9 +1197,9 @@ public partial class MainWindow : Window
     void OpenWinWorldWindows_Click(object sender, RoutedEventArgs e)
     {
         MessageDialog.Show(this,
-            "Se abre WinWorld en el navegador. Elige la versión de Windows 3.11 y el idioma que quieras y descárgala (vale el " +
-            ".7z con imágenes de disquete o con sus ficheros). Después usa «Instalar Windows 3.x desde disquetes...» con lo descargado.",
-            "Descargar Windows", MessageBoxButton.OK, MessageBoxImage.Information);
+            T("Se abre WinWorld en el navegador. Elige la versión de Windows 3.11 y el idioma que quieras y descárgala (vale el " +
+            ".7z con imágenes de disquete o con sus ficheros). Después usa «Instalar Windows 3.x desde disquetes...» con lo descargado."),
+            T("Descargar Windows"), MessageBoxButton.OK, MessageBoxImage.Information);
         Process.Start(new ProcessStartInfo(WinWorldWindowsUrl) { UseShellExecute = true });
     }
 
@@ -1178,7 +1208,7 @@ public partial class MainWindow : Window
     /// <summary>Versiones de MS-DOS en WinWorld (nombre y página). Sin versión, la página es la de MS-DOS 1.x.</summary>
     static readonly (string Name, string Page)[] DosDownloads =
     [
-        ("MS-DOS 6.22 (recomendada)", "622"),
+        (N("MS-DOS 6.22 (recomendada)"), "622"),
         ("MS-DOS 6.21", "621"),
         ("MS-DOS 6.20", "620"),
         ("MS-DOS 6.0", "6x"),
@@ -1189,7 +1219,7 @@ public partial class MainWindow : Window
 
     IEnumerable<MenuItem> DosDownloadItems() => DosDownloads.Select(d =>
     {
-        var item = new MenuItem { Header = d.Name };
+        var item = new MenuItem { Header = T(d.Name) };
         item.Click += (_, _) => OpenWinWorld($"{WinWorldUrl}/{d.Page}");
         return item;
     });
@@ -1205,10 +1235,10 @@ public partial class MainWindow : Window
     void OpenWinWorld(string url)
     {
         MessageDialog.Show(this,
-            "Se abre WinWorld en el navegador. Elige la versión y el idioma, y descarga la variante de disquetes de " +
+            T("Se abre WinWorld en el navegador. Elige la versión y el idioma, y descarga la variante de disquetes de " +
             "3,5\" (1,44 MB). Después usa «Importar disquetes de MS-DOS...» con el .7z descargado: se crea una versión " +
-            "con esos disquetes y un disco duro nuevo, y arranca la instalación.",
-            "Descargar MS-DOS", MessageBoxButton.OK, MessageBoxImage.Information);
+            "con esos disquetes y un disco duro nuevo, y arranca la instalación."),
+            T("Descargar MS-DOS"), MessageBoxButton.OK, MessageBoxImage.Information);
         Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
     }
 
@@ -1220,8 +1250,8 @@ public partial class MainWindow : Window
     {
         var open = new OpenFileDialog
         {
-            Title = "Disquetes de instalación de MS-DOS",
-            Filter = "Disquetes o archivos comprimidos (*.7z;*.zip;*.rar;*.img;*.ima;*.vfd;*.flp)|*.7z;*.zip;*.rar;*.img;*.ima;*.vfd;*.flp|Todos los ficheros (*.*)|*.*",
+            Title = T("Disquetes de instalación de MS-DOS"),
+            Filter = T("Disquetes o archivos comprimidos (*.7z;*.zip;*.rar;*.img;*.ima;*.vfd;*.flp)|*.7z;*.zip;*.rar;*.img;*.ima;*.vfd;*.flp|Todos los ficheros (*.*)|*.*"),
             Multiselect = true,
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) is { } home && Directory.Exists(Path.Combine(home, "Downloads"))
                 ? Path.Combine(home, "Downloads") : null,
@@ -1237,7 +1267,7 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException
                                        or NotSupportedException or ArgumentException || ex.GetType().Namespace?.StartsWith("SharpCompress") == true)
         {
-            MessageDialog.Show(this, $"No se pudieron importar los disquetes:\n{ex.Message}", "Importar disquetes",
+            MessageDialog.Show(this, T($"No se pudieron importar los disquetes:\n{ex.Message}"), T("Importar disquetes"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
@@ -1252,9 +1282,9 @@ public partial class MainWindow : Window
 
         string list = string.Join("\n", set.Images.Select(p => "  " + Path.GetFileName(p)));
         var answer = MessageDialog.Show(this,
-            $"Importados {set.Images.Count} disquetes en la versión «{set.DisplayName}»:\n{list}\n\n" +
-            "¿Crear ahora un disco duro nuevo e instalar MS-DOS en él?",
-            "Importar disquetes", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            T($"Importados {set.Images.Count} disquetes en la versión «{set.DisplayName}»:\n{list}\n\n" +
+            $"¿Crear ahora un disco duro nuevo e instalar MS-DOS en él?"),
+            T("Importar disquetes"), MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer == MessageBoxResult.Yes)
         {
             var dialog = new NewDiskDialog(Path.Combine(_dataDir, "discos"), [new(key, profile)]) { Owner = this };
@@ -1284,7 +1314,7 @@ public partial class MainWindow : Window
         for (int n = 2; config.Profiles.ContainsKey(key); n++) key = $"{sourceKey}-nuevo{n}";
         config.Profiles[key] = new DosProfile
         {
-            DisplayName = $"{source.DisplayName} (instalación nueva)",
+            DisplayName = T($"{source.DisplayName} (instalación nueva)"),
             HardDisk = dialog.CreatedPath,
             Floppies = [.. source.Floppies],
             BootFromFloppy = true,
@@ -1300,7 +1330,7 @@ public partial class MainWindow : Window
         string? image = _session?.HardDiskPath ?? _config.Active?.HardDisk;
         if (image is null)
         {
-            menu.Items.Add(new MenuItem { Header = "(la versión no tiene disco duro)", IsEnabled = false });
+            menu.Items.Add(new MenuItem { Header = T("(la versión no tiene disco duro)"), IsEnabled = false });
             return;
         }
 
@@ -1310,8 +1340,8 @@ public partial class MainWindow : Window
             menu.Items.Add(new MenuItem
             {
                 Header = _config.WriteMode == Emu.Storage.DiskWriteMode.WriteThrough
-                    ? "Los cambios se escriben directamente en la imagen"
-                    : "Los cambios se descartan al apagar",
+                    ? T("Los cambios se escriben directamente en la imagen")
+                    : T("Los cambios se descartan al apagar"),
                 IsEnabled = false,
             });
             return;
@@ -1321,16 +1351,16 @@ public partial class MainWindow : Window
         int sectors = Emu.Storage.DiskMaintenance.OverlaySectors(overlay);
         menu.Items.Add(new MenuItem
         {
-            Header = sectors == 0 ? "Sin cambios respecto a la imagen original" : $"{sectors:N0} sectores modificados ({sectors / 2:N0} KB)",
+            Header = sectors == 0 ? T("Sin cambios respecto a la imagen original") : T($"{sectors:N0} sectores modificados ({sectors / 2:N0} KB)"),
             IsEnabled = false,
         });
         menu.Items.Add(new Separator());
 
-        var commit = new MenuItem { Header = "_Guardar los cambios en la imagen original...", IsEnabled = sectors > 0, Icon = Glyph("", "IconBlue") };
+        var commit = new MenuItem { Header = T("_Guardar los cambios en la imagen original..."), IsEnabled = sectors > 0, Icon = Glyph("", "IconBlue") };
         commit.Click += (_, _) => CommitOverlay(image, overlay, sectors);
         menu.Items.Add(commit);
 
-        var discard = new MenuItem { Header = "_Descartar los cambios (volver a la imagen original)...", IsEnabled = sectors > 0, Icon = Glyph("", "IconRed") };
+        var discard = new MenuItem { Header = T("_Descartar los cambios (volver a la imagen original)..."), IsEnabled = sectors > 0, Icon = Glyph("", "IconRed") };
         discard.Click += (_, _) => DiscardOverlay(overlay);
         menu.Items.Add(discard);
     }
@@ -1338,25 +1368,25 @@ public partial class MainWindow : Window
     void CommitOverlay(string image, string overlay, int sectors)
     {
         if (MessageDialog.Show(this,
-                $"Se escribirán {sectors:N0} sectores en\n{image}\n\nLa imagen quedará como la ve DOS ahora y no se podrá volver atrás. La máquina se reiniciará.",
-                "Guardar los cambios", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+                T($"Se escribirán {sectors:N0} sectores en\n{image}\n\nLa imagen quedará como la ve DOS ahora y no se podrá volver atrás. La máquina se reiniciará."),
+                T("Guardar los cambios"), MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
         StopSession();
         try
         {
             int written = Emu.Storage.DiskMaintenance.CommitOverlay(image, overlay);
-            MessageDialog.Show(this, $"{written:N0} sectores guardados en la imagen.", "Guardar los cambios", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageDialog.Show(this, T($"{written:N0} sectores guardados en la imagen."), T("Guardar los cambios"), MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            MessageDialog.Show(this, ex.Message, "Guardar los cambios", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageDialog.Show(this, ex.Message, T("Guardar los cambios"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
         StartSession();
     }
 
     void DiscardOverlay(string overlay)
     {
-        if (MessageDialog.Show(this, "Se perderán todos los cambios hechos desde DOS en el disco duro. La máquina se reiniciará.",
-                "Descartar los cambios", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+        if (MessageDialog.Show(this, T("Se perderán todos los cambios hechos desde DOS en el disco duro. La máquina se reiniciará."),
+                T("Descartar los cambios"), MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
         StopSession();
         Emu.Storage.DiskMaintenance.DiscardOverlay(overlay);
         StartSession();
@@ -1375,39 +1405,39 @@ public partial class MainWindow : Window
         if (!OpenedItself(sender, e)) return;
         DrivesMenu.Items.Clear();
 
-        AddDrivesSection("Disquete");
-        string inserted = _session?.FloppyPath is { } path ? Literal(Path.GetFileName(path)) : "vacío";
-        var floppy = new MenuItem { Header = $"_A:  disquete  ({inserted})", Icon = Glyph("\uE74E", "IconYellow") };
+        AddDrivesSection(T("Disquete"));
+        string inserted = _session?.FloppyPath is { } path ? Literal(Path.GetFileName(path)) : T("vacío");
+        var floppy = new MenuItem { Header = T($"_A:  disquete  ({inserted})"), Icon = Glyph("\uE74E", "IconYellow") };
         foreach (var item in BuildFloppyItems()) floppy.Items.Add(item);
         DrivesMenu.Items.Add(floppy);
 
         AddDrivesSection("CD-ROM");
         DrivesMenu.Items.Add(CdRomMenu());
 
-        AddDrivesSection("Disco duro");
-        var hardDisk = new MenuItem { Header = "_C:  disco duro", Icon = Glyph("", "IconYellow") };
+        AddDrivesSection(T("Disco duro"));
+        var hardDisk = new MenuItem { Header = T("_C:  disco duro"), Icon = Glyph("", "IconYellow") };
         FillHardDiskMenu(hardDisk);
         DrivesMenu.Items.Add(hardDisk);
 
-        AddDrivesSection("Unidades montadas");
+        AddDrivesSection(T("Unidades montadas"));
         foreach (var mount in _config.Mounts.OrderBy(m => m.Letter))
         {
             char letter = char.ToUpperInvariant(mount.Letter);
             var item = new MenuItem
             {
-                Header = $"{letter}:  {mount.Path.Replace("_", "__")}{(mount.IsArchive ? "  (zip)" : "")}{(mount.ReadOnly ? "  (solo lectura)" : "")}",
+                Header = $"{letter}:  {mount.Path.Replace("_", "__")}{(mount.IsArchive ? "  (zip)" : "")}{(mount.ReadOnly ? T("  (solo lectura)") : "")}",
                 Icon = Glyph("", Directory.Exists(mount.Path) || mount.IsArchive ? "IconYellow" : "IconRed"),
             };
-            var open = new MenuItem { Header = "_Abrir en el Explorador", Icon = Glyph("", "IconYellow") };
+            var open = new MenuItem { Header = T("_Abrir en el Explorador"), Icon = Glyph("", "IconYellow") };
             string folder = mount.IsArchive ? Emu.Storage.ArchiveDrive.FolderFor(mount.Path, EmulatorSession.ArchiveCache(_dataDir)) : mount.Path;
             open.Click += (_, _) => { if (Directory.Exists(folder)) Process.Start(new ProcessStartInfo { FileName = folder, UseShellExecute = true }); };
-            var remove = new MenuItem { Header = "_Quitar la unidad", Icon = Glyph("", "IconRed") };
+            var remove = new MenuItem { Header = T("_Quitar la unidad"), Icon = Glyph("", "IconRed") };
             remove.Click += (_, _) => RemoveMount(mount);
             var change = new MenuItem
             {
-                Header = mount.IsArchive ? "_Cambiar de zip..." : "_Cambiar de carpeta...",
+                Header = mount.IsArchive ? T("_Cambiar de zip...") : T("_Cambiar de carpeta..."),
                 Icon = Glyph("", "IconGreen"),
-                ToolTip = "Sin reiniciar, como quien cambia de disco",
+                ToolTip = T("Sin reiniciar, como quien cambia de disco"),
             };
             change.Click += (_, _) => ChangeMountSource(mount);
             item.Items.Add(change);
@@ -1415,13 +1445,13 @@ public partial class MainWindow : Window
             item.Items.Add(remove);
             if (mount.IsArchive)
             {
-                var reExtract = new MenuItem { Header = "_Volver a extraer (descarta lo guardado)", Icon = Glyph("", "IconYellow") };
+                var reExtract = new MenuItem { Header = T("_Volver a extraer (descarta lo guardado)"), Icon = Glyph("", "IconYellow") };
                 reExtract.Click += (_, _) => ReExtractMount(mount);
                 item.Items.Add(reExtract);
             }
             DrivesMenu.Items.Add(item);
         }
-        var add = new MenuItem { Header = "_Montar una carpeta o un zip...", Icon = Glyph("", "IconGreen") };
+        var add = new MenuItem { Header = T("_Montar una carpeta o un zip..."), Icon = Glyph("", "IconGreen") };
         add.Click += AddMount_Click;
         DrivesMenu.Items.Add(add);
     }
@@ -1431,33 +1461,33 @@ public partial class MainWindow : Window
     {
         var cd = _config.CdRom;
         char letter = _session?.CdDrive?.Letter ?? cd.ResolveLetter(_config.Mounts.Select(m => m.Letter));
-        string state = !cd.Enabled ? "sin instalar" : cd.Image is { } image ? Path.GetFileName(image) : "vacío";
+        string state = !cd.Enabled ? T("sin instalar") : cd.Image is { } image ? Path.GetFileName(image) : T("vacío");
         var menu = new MenuItem
         {
-            Header = cd.Enabled ? $"_{letter}:  CD-ROM  ({Literal(state)})" : "CD-ROM  (sin instalar)",
+            Header = cd.Enabled ? $"_{letter}:  CD-ROM  ({Literal(state)})" : T("CD-ROM  (sin instalar)"),
             Icon = Glyph("", cd.Enabled ? "IconCyan" : "IconGray"),
         };
         if (cd.Enabled)
         {
-            var insert = new MenuItem { Header = "_Insertar una imagen (ISO o CUE/BIN)...", Icon = Glyph("", "IconGreen"), IsEnabled = _session?.CdDrive != null };
+            var insert = new MenuItem { Header = T("_Insertar una imagen (ISO o CUE/BIN)..."), Icon = Glyph("", "IconGreen"), IsEnabled = _session?.CdDrive != null };
             insert.Click += (_, _) => InsertCdDialog();
-            var eject = new MenuItem { Header = "_Expulsar", Icon = Glyph("", "IconRed"), IsEnabled = _session?.CdDrive != null && cd.Image != null };
+            var eject = new MenuItem { Header = T("_Expulsar"), Icon = Glyph("", "IconRed"), IsEnabled = _session?.CdDrive != null && cd.Image != null };
             eject.Click += (_, _) => InsertCd(null);
             menu.Items.Add(insert);
             menu.Items.Add(eject);
             menu.Items.Add(new Separator());
-            var remove = new MenuItem { Header = "_Quitar la unidad de CD-ROM", Icon = Glyph("", "IconGray") };
+            var remove = new MenuItem { Header = T("_Quitar la unidad de CD-ROM"), Icon = Glyph("", "IconGray") };
             remove.Click += (_, _) => SetCdRomEnabled(false);
             menu.Items.Add(remove);
             menu.Items.Add(new MenuItem
             {
-                Header = "MSCDEX está emulado: no hace falta cargar nada en CONFIG.SYS ni AUTOEXEC.BAT",
+                Header = T("MSCDEX está emulado: no hace falta cargar nada en CONFIG.SYS ni AUTOEXEC.BAT"),
                 IsEnabled = false,
             });
         }
         else
         {
-            var add = new MenuItem { Header = "_Instalar una unidad de CD-ROM", Icon = Glyph("", "IconGreen") };
+            var add = new MenuItem { Header = T("_Instalar una unidad de CD-ROM"), Icon = Glyph("", "IconGreen") };
             add.Click += (_, _) => SetCdRomEnabled(true);
             menu.Items.Add(add);
         }
@@ -1468,8 +1498,8 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Insertar un CD (imagen ISO o CUE/BIN)",
-            Filter = "Imágenes de CD (*.iso;*.cue;*.bin)|*.iso;*.cue;*.bin|Todos (*.*)|*.*",
+            Title = T("Insertar un CD (imagen ISO o CUE/BIN)"),
+            Filter = T("Imágenes de CD (*.iso;*.cue;*.bin)|*.iso;*.cue;*.bin|Todos (*.*)|*.*"),
         };
         if (_config.CdRom.Image is { } last && Path.GetDirectoryName(last) is { } folder && Directory.Exists(folder))
             dialog.InitialDirectory = folder;
@@ -1485,7 +1515,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException)
         {
-            MessageDialog.Show(this, $"No se pudo insertar el CD:\n{ex.Message}", "CD-ROM", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageDialog.Show(this, T($"No se pudo insertar el CD:\n{ex.Message}"), "CD-ROM", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         _config.CdRom.Image = path; // se vuelve a insertar al arrancar
@@ -1524,7 +1554,7 @@ public partial class MainWindow : Window
         try { _session.Mount(mount); }
         catch (Exception ex) when (EmulatorSession.IsMountError(ex))
         {
-            MessageDialog.Show(this, $"No se pudo montar {char.ToUpperInvariant(mount.Letter)}:\n{ex.Message}", "Unidades",
+            MessageDialog.Show(this, T($"No se pudo montar {char.ToUpperInvariant(mount.Letter)}:\n{ex.Message}"), T("Unidades"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         RefreshStatus();
@@ -1538,22 +1568,22 @@ public partial class MainWindow : Window
         {
             var open = new OpenFileDialog
             {
-                Title = $"Archivo comprimido para {char.ToUpperInvariant(mount.Letter)}:",
-                Filter = "Archivos comprimidos (*.zip;*.7z;*.rar)|*.zip;*.7z;*.rar|Todos (*.*)|*.*",
+                Title = T($"Archivo comprimido para {char.ToUpperInvariant(mount.Letter)}:"),
+                Filter = T("Archivos comprimidos (*.zip;*.7z;*.rar)|*.zip;*.7z;*.rar|Todos (*.*)|*.*"),
             };
             if (Path.GetDirectoryName(mount.Path) is { } dir && Directory.Exists(dir)) open.InitialDirectory = dir;
             if (open.ShowDialog(this) != true) return;
             path = open.FileName;
             if (!Emu.Storage.ArchiveDrive.IsArchive(path))
             {
-                MessageDialog.Show(this, "Elige un archivo .zip, .7z o .rar.", "Unidades", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageDialog.Show(this, T("Elige un archivo .zip, .7z o .rar."), T("Unidades"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             if (!ExtractArchive(path)) return;
         }
         else
         {
-            var open = new OpenFolderDialog { Title = $"Carpeta para {char.ToUpperInvariant(mount.Letter)}:" };
+            var open = new OpenFolderDialog { Title = T($"Carpeta para {char.ToUpperInvariant(mount.Letter)}:") };
             if (Directory.Exists(mount.Path)) open.InitialDirectory = mount.Path;
             if (open.ShowDialog(this) != true) return;
             path = open.FolderName;
@@ -1576,7 +1606,7 @@ public partial class MainWindow : Window
                                        or NotSupportedException || ex.GetType().Namespace?.StartsWith("SharpCompress") == true)
         {
             Mouse.OverrideCursor = null;
-            MessageDialog.Show(this, $"No se pudo extraer {Path.GetFileName(archivePath)}:\n{ex.Message}", "Unidades",
+            MessageDialog.Show(this, T($"No se pudo extraer {Path.GetFileName(archivePath)}:\n{ex.Message}"), T("Unidades"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return false;
         }
@@ -1587,9 +1617,9 @@ public partial class MainWindow : Window
     async void ReExtractMount(DriveMount mount)
     {
         if (MessageDialog.Show(this,
-                $"Se borrará la copia extraída de {Path.GetFileName(mount.Path)}, con todo lo que se haya guardado en " +
-                $"{char.ToUpperInvariant(mount.Letter)}: (partidas, configuración), y se extraerá otra vez. ¿Continuar?",
-                "Unidades", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+                T($"Se borrará la copia extraída de {Path.GetFileName(mount.Path)}, con todo lo que se haya guardado en " +
+                $"{char.ToUpperInvariant(mount.Letter)}: (partidas, configuración), y se extraerá otra vez. ¿Continuar?"),
+                T("Unidades"), MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
         // Se desmonta antes de borrar: así se cierran los ficheros que DOS tuviera abiertos en ella
         if (_session is { CanHotMount: true } session)
         {
@@ -1599,17 +1629,17 @@ public partial class MainWindow : Window
         try { Emu.Storage.ArchiveDrive.Delete(mount.Path, EmulatorSession.ArchiveCache(_dataDir)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageDialog.Show(this, $"No se pudo borrar la copia extraída:\n{ex.Message}", "Unidades", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageDialog.Show(this, T($"No se pudo borrar la copia extraída:\n{ex.Message}"), T("Unidades"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         if (ExtractArchive(mount.Path)) HotMount(mount);
     }
 
     void RemoveMount(DriveMount mount)
     {
-        string zipNote = mount.IsArchive ? " La copia extraída (con lo que se haya guardado) se conserva por si la vuelves a montar." : "";
+        string zipNote = mount.IsArchive ? T(" La copia extraída (con lo que se haya guardado) se conserva por si la vuelves a montar.") : "";
         if (MessageDialog.Show(this,
-                $"¿Quitar la unidad {char.ToUpperInvariant(mount.Letter)}:? Si un programa tiene ficheros abiertos en ella, se cerrarán.{zipNote}",
-                "Unidades", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+                T($"¿Quitar la unidad {char.ToUpperInvariant(mount.Letter)}:? Si un programa tiene ficheros abiertos en ella, se cerrarán.{zipNote}"),
+                T("Unidades"), MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         _config.Mounts.Remove(mount);
         ConfigStore.Save(_config, _configPath);
         if (_session is null) { RefreshStatus(); return; }
@@ -1643,7 +1673,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageDialog.Show(this, ex.Message, "Disquete", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageDialog.Show(this, ex.Message, T("Disquete"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         RefreshStatus();
     }
@@ -1654,7 +1684,7 @@ public partial class MainWindow : Window
     {
         StopSession();
         ScreenImage.Source = _bitmap = null;
-        ScreenMessage.Text = "Máquina apagada. Máquina > Encender para arrancar.";
+        ScreenMessage.Text = T("Máquina apagada. Máquina > Encender para arrancar.");
     }
 
     void PowerToggle_Click(object sender, RoutedEventArgs e)
@@ -1690,7 +1720,7 @@ public partial class MainWindow : Window
     {
         if (e.OriginalSource != SnapshotsMenu) return;
         SnapshotsMenu.Items.Clear();
-        var save = new MenuItem { Header = "_Guardar el estado ahora", IsEnabled = _session != null, Icon = Glyph("", "IconGreen") };
+        var save = new MenuItem { Header = T("_Guardar el estado ahora"), IsEnabled = _session != null, Icon = Glyph("", "IconGreen") };
         save.Click += async (_, _) => await SaveSnapshot();
         SnapshotsMenu.Items.Add(save);
         AddQuickSnapshotItems();
@@ -1701,7 +1731,7 @@ public partial class MainWindow : Window
                 .OrderByDescending(f => f.LastWriteTime).ToList()
             : [];
         if (files.Count == 0)
-            SnapshotsMenu.Items.Add(new MenuItem { Header = "(no hay instantáneas guardadas)", IsEnabled = false });
+            SnapshotsMenu.Items.Add(new MenuItem { Header = T("(no hay instantáneas guardadas)"), IsEnabled = false });
         foreach (var file in files.Take(12))
         {
             var item = new MenuItem { Header = Literal(Path.GetFileNameWithoutExtension(file.Name)), Icon = Glyph("", "IconCyan") };
@@ -1710,22 +1740,22 @@ public partial class MainWindow : Window
             SnapshotsMenu.Items.Add(item);
         }
         SnapshotsMenu.Items.Add(new Separator());
-        var open = new MenuItem { Header = "_Cargar otra...", Icon = Glyph("", "IconYellow") };
+        var open = new MenuItem { Header = T("_Cargar otra..."), Icon = Glyph("", "IconYellow") };
         open.Click += (_, _) =>
         {
             var dialog = new OpenFileDialog
             {
-                Title = "Cargar una instantánea",
-                Filter = $"Instantáneas (*{Emu.Machine.Snapshots.MachineSnapshot.Extension})|*{Emu.Machine.Snapshots.MachineSnapshot.Extension}",
+                Title = T("Cargar una instantánea"),
+                Filter = T($"Instantáneas (*{Emu.Machine.Snapshots.MachineSnapshot.Extension})|*{Emu.Machine.Snapshots.MachineSnapshot.Extension}"),
                 InitialDirectory = Directory.Exists(SnapshotDir) ? SnapshotDir : null,
             };
             if (dialog.ShowDialog(this) == true) LoadSnapshot(dialog.FileName);
         };
         SnapshotsMenu.Items.Add(open);
-        var delete = new MenuItem { Header = $"_Borrar las instantáneas ({files.Count})...", IsEnabled = files.Count > 0, Icon = Glyph("", "IconRed") };
+        var delete = new MenuItem { Header = T($"_Borrar las instantáneas ({files.Count})..."), IsEnabled = files.Count > 0, Icon = Glyph("", "IconRed") };
         delete.Click += (_, _) =>
         {
-            if (MessageDialog.Show(this, $"¿Borrar las {files.Count} instantáneas guardadas?", "Instantáneas",
+            if (MessageDialog.Show(this, T($"¿Borrar las {files.Count} instantáneas guardadas?"), T("Instantáneas"),
                     MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
             foreach (var f in files)
             {
@@ -1745,11 +1775,11 @@ public partial class MainWindow : Window
         {
             string path = await _session.SaveSnapshot(_dataDir, SnapshotThumbnail());
             ScreenMessage.Text = "";
-            ValidationStatus.Text = $"Instantánea guardada: {Path.GetFileNameWithoutExtension(path)}";
+            ValidationStatus.Text = T($"Instantánea guardada: {Path.GetFileNameWithoutExtension(path)}");
         }
         catch (Exception ex)
         {
-            MessageDialog.Show(this, $"No se pudo guardar la instantánea:\n{ex.Message}", "Instantáneas", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageDialog.Show(this, T($"No se pudo guardar la instantánea:\n{ex.Message}"), T("Instantáneas"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
@@ -1767,15 +1797,15 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException)
         {
-            MessageDialog.Show(this, $"No se pudo leer la instantánea:\n{ex.Message}", "Instantáneas", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageDialog.Show(this, T($"No se pudo leer la instantánea:\n{ex.Message}"), T("Instantáneas"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         string disk = info.HardDisk is { Mode: Emu.Storage.DiskWriteMode.Overlay }
-            ? "\n\nEl disco C: volverá a como estaba entonces: se perderán los cambios hechos después en C: (el overlay actual se guarda como copia «.antes-de-instantanea»)."
+            ? T("\n\nEl disco C: volverá a como estaba entonces: se perderán los cambios hechos después en C: (el overlay actual se guarda como copia «.antes-de-instantanea»).")
             : "";
         if (_session != null && confirm && MessageDialog.Show(this,
-                $"¿Cargar la instantánea del {info.Created:d/M/yyyy HH:mm:ss}?\n{info.Description}\n\nLo que hay ahora en la máquina se perderá.{disk}",
-                "Instantáneas", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                T($"¿Cargar la instantánea del {info.Created:d/M/yyyy HH:mm:ss}?\n{info.Description}\n\nLo que hay ahora en la máquina se perderá.{disk}"),
+                T("Instantáneas"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
         StartSession(() => EmulatorSession.Restore(_config, _dataDir, path));
     }
@@ -1803,19 +1833,19 @@ public partial class MainWindow : Window
         bool on = _session != null;
         PowerOnItem.IsEnabled = !on;
         PowerOffItem.IsEnabled = on;
-        PowerText.Text = on ? "Apagar" : "Encender";
+        PowerText.Text = on ? T("Apagar") : T("Encender");
         PowerGlyph.Text = on ? "" : "";
         PowerGlyph.Foreground = (Brush)FindResource(on ? "IconRed" : "IconGreen");
         bool paused = _session?.Runner.Paused == true;
-        PauseText.Text = paused ? "Reanudar" : "Pausa";
-        PauseItem.Header = paused ? "_Reanudar" : "_Pausa";
+        PauseText.Text = paused ? T("Reanudar") : T("Pausa");
+        PauseItem.Header = paused ? T("_Reanudar") : T("_Pausa");
         PauseGlyph.Text = paused ? "" : "";
         PauseItemGlyph.Text = PauseGlyph.Text;
 
         if (_session is null)
         {
-            ProfileStatus.Text = _config.Active?.DisplayName ?? "Sin versión";
-            SpeedStatus.Text = "apagada";
+            ProfileStatus.Text = _config.Active?.DisplayName ?? T("Sin versión");
+            SpeedStatus.Text = T("apagada");
             FloppyStatus.Text = "A: —";
         }
         else
@@ -1828,22 +1858,22 @@ public partial class MainWindow : Window
             _renderMs = 0;
             _lastStatusMs = now;
             frames += SpeedNote();
-            SpeedStatus.Text = paused ? "en pausa"
-                : runner.SpeedPercent < 95 ? $"{runner.Mips:F1} MIPS · CPU al {runner.SpeedPercent:F0} % de lo configurado{frames}{DebugBuildNote}{DebuggerNote}"
-                : $"{runner.Mips:F1} MIPS{frames}{DebugBuildNote}{DebuggerNote}";
-            FloppyStatus.Text = "A: " + (_session.FloppyPath is { } f ? Path.GetFileName(f) : "vacía");
+            SpeedStatus.Text = paused ? T("en pausa")
+                : runner.SpeedPercent < 95 ? T($"{runner.Mips:F1} MIPS · CPU al {runner.SpeedPercent:F0} % de lo configurado{frames}{T(DebugBuildNote)}{DebuggerNote}")
+                : $"{runner.Mips:F1} MIPS{frames}{T(DebugBuildNote)}{DebuggerNote}";
+            FloppyStatus.Text = "A: " + (_session.FloppyPath is { } f ? Path.GetFileName(f) : T("vacía"));
         }
 
         var redirector = _session?.Machine.Redirector;
-        DrivesStatus.Text = _config.Mounts.Count == 0 ? "sin unidades"
+        DrivesStatus.Text = _config.Mounts.Count == 0 ? T("sin unidades")
             : string.Join(" ", _config.Mounts.Select(m => $"{char.ToUpperInvariant(m.Letter)}:"))
-              + (redirector is { Installed: false } ? " (esperando a DOS)" : "");
+              + (redirector is { Installed: false } ? T(" (esperando a DOS)") : "");
 
         var problems = ConfigStore.Validate(_config).ToList();
-        if (_config.Profiles.Count == 0) problems.Insert(0, "Sin MS-DOS: Archivo → Importar disquetes de MS-DOS");
+        if (_config.Profiles.Count == 0) problems.Insert(0, T("Sin MS-DOS: Archivo → Importar disquetes de MS-DOS"));
         if (_session?.Warning is { } warning) problems.Insert(0, warning);
         if (redirector?.Problem is { } problem) problems.Insert(0, problem);
-        ValidationStatus.Text = problems.Count == 0 ? "Configuración correcta" : problems[0];
+        ValidationStatus.Text = problems.Count == 0 ? T("Configuración correcta") : problems[0];
         ValidationStatus.ToolTip = problems.Count == 0 ? null : string.Join("\n", problems);
         ValidationGlyph.Text = problems.Count == 0 ? "" : "";
         ValidationGlyph.Foreground = (Brush)FindResource(problems.Count == 0 ? "IconGreen" : "IconYellow");

@@ -1,6 +1,7 @@
 <Window x:Class="Emu.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:Emu.App"
         Title="MS-DOS Memories" Width="1060" Height="860" MinWidth="640" MinHeight="520"
        
         WindowStartupLocation="CenterScreen">
@@ -20,104 +21,104 @@
 
     <DockPanel>
         <Menu x:Name="MainMenu" DockPanel.Dock="Top">
-            <MenuItem Header="_Archivo" x:Name="FileMenu">
-                <MenuItem Header="_Configuración..." Click="Settings_Click">
+            <MenuItem Header="{l:Tr '_Archivo'}" x:Name="FileMenu">
+                <MenuItem Header="{l:Tr '_Configuración...'}" Click="Settings_Click">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE713;" Foreground="{StaticResource IconGray}" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="Descargar MS-DOS de _WinWorld (navegador)" x:Name="WinWorldMenu">
+                <MenuItem Header="{l:Tr 'Descargar MS-DOS de _WinWorld (navegador)'}" x:Name="WinWorldMenu">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE774;" Foreground="{StaticResource IconCyan}" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="_Instalar MS-DOS en un disco nuevo..." Click="InstallDos_Click">
+                <MenuItem Header="{l:Tr '_Instalar MS-DOS en un disco nuevo...'}" Click="InstallDos_Click">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE896;" Foreground="{StaticResource IconGreen}" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="Importar _disquetes de MS-DOS (.7z, .zip, .img)..." Click="ImportFloppies_Click">
+                <MenuItem Header="{l:Tr 'Importar _disquetes de MS-DOS (.7z, .zip, .img)...'}" Click="ImportFloppies_Click">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE8B5;" Foreground="{StaticResource IconYellow}" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="Instalar _Windows 3.x desde disquetes (.7z de WinWorld)..." Click="InstallWindows_Click">
+                <MenuItem Header="{l:Tr 'Instalar _Windows 3.x desde disquetes (.7z de WinWorld)...'}" Click="InstallWindows_Click">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE8A1;" Foreground="{StaticResource IconBlue}" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="Descargar Windows 3.11 de WinWorld (navegador)..." Click="OpenWinWorldWindows_Click" />
+                <MenuItem Header="{l:Tr 'Descargar Windows 3.11 de WinWorld (navegador)...'}" Click="OpenWinWorldWindows_Click" />
                 <Separator />
-                <MenuItem Header="_Recargar la configuración y reiniciar" Click="ReloadConfig_Click">
+                <MenuItem Header="{l:Tr '_Recargar la configuración y reiniciar'}" Click="ReloadConfig_Click">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE72C;" Foreground="{StaticResource IconCyan}" /></MenuItem.Icon>
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="_Salir" Click="Exit_Click" InputGestureText="Alt+F4">
+                <MenuItem Header="{l:Tr '_Salir'}" Click="Exit_Click" InputGestureText="Alt+F4">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE7E8;" Foreground="{StaticResource IconRed}" /></MenuItem.Icon>
                 </MenuItem>
             </MenuItem>
 
-            <MenuItem Header="_Edición" x:Name="EditMenu" SubmenuOpened="EditMenu_Opened">
-                <MenuItem Header="_Copiar la pantalla" x:Name="CopyItem" Click="Copy_Click" InputGestureText="Ctrl+Mayús+C">
+            <MenuItem Header="{l:Tr '_Edición'}" x:Name="EditMenu" SubmenuOpened="EditMenu_Opened">
+                <MenuItem Header="{l:Tr '_Copiar la pantalla'}" x:Name="CopyItem" Click="Copy_Click" InputGestureText="{l:Tr 'Ctrl+Mayús+C'}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE8C8;" Foreground="{StaticResource IconCyan}" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="_Pegar (se teclea en DOS)" x:Name="PasteItem" Click="Paste_Click" InputGestureText="Ctrl+Mayús+V">
+                <MenuItem Header="{l:Tr '_Pegar (se teclea en DOS)'}" x:Name="PasteItem" Click="Paste_Click" InputGestureText="{l:Tr 'Ctrl+Mayús+V'}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE77F;" Foreground="{StaticResource IconGreen}" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="_Detener el pegado" x:Name="StopPasteItem" Click="StopPaste_Click">
+                <MenuItem Header="{l:Tr '_Detener el pegado'}" x:Name="StopPasteItem" Click="StopPaste_Click">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE71A;" Foreground="{StaticResource IconRed}" /></MenuItem.Icon>
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="Para copiar una parte: Ctrl+Mayús y arrastrar con el ratón sobre el texto" IsEnabled="False" />
+                <MenuItem Header="{l:Tr 'Para copiar una parte: Ctrl+Mayús y arrastrar con el ratón sobre el texto'}" IsEnabled="False" />
             </MenuItem>
 
-            <MenuItem Header="_Versión" x:Name="VersionMenu" />
+            <MenuItem Header="{l:Tr '_Versión'}" x:Name="VersionMenu" />
 
-            <MenuItem Header="_Máquina">
-                <MenuItem Header="_Encender" x:Name="PowerOnItem" Click="PowerOn_Click">
+            <MenuItem Header="{l:Tr '_Máquina'}">
+                <MenuItem Header="{l:Tr '_Encender'}" x:Name="PowerOnItem" Click="PowerOn_Click">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE768;" Foreground="{StaticResource IconGreen}" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="_Apagar" x:Name="PowerOffItem" Click="PowerOff_Click">
+                <MenuItem Header="{l:Tr '_Apagar'}" x:Name="PowerOffItem" Click="PowerOff_Click">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE71A;" Foreground="{StaticResource IconRed}" /></MenuItem.Icon>
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="Ctrl+Alt+_Supr (reinicio en caliente)" Click="CtrlAltDel_Click">
+                <MenuItem Header="{l:Tr 'Ctrl+Alt+_Supr (reinicio en caliente)'}" Click="CtrlAltDel_Click">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE72C;" Foreground="{StaticResource IconYellow}" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="_Reiniciar (apagar y encender)" Click="Restart_Click">
+                <MenuItem Header="{l:Tr '_Reiniciar (apagar y encender)'}" Click="Restart_Click">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE777;" Foreground="{StaticResource IconYellow}" /></MenuItem.Icon>
                 </MenuItem>
                 <!-- Sin IsCheckable: con el tema Fluent la columna de la marca desplaza el icono y el texto a la derecha -->
-                <MenuItem Header="_Pausa" x:Name="PauseItem" Click="PauseToggle_Click">
+                <MenuItem Header="{l:Tr '_Pausa'}" x:Name="PauseItem" Click="PauseToggle_Click">
                     <MenuItem.Icon><TextBlock x:Name="PauseItemGlyph" Style="{StaticResource Glyph}" Text="&#xE769;" Foreground="{StaticResource IconCyan}" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="_Velocidad" x:Name="SpeedMenu" SubmenuOpened="SpeedMenu_Opened">
+                <MenuItem Header="{l:Tr '_Velocidad'}" x:Name="SpeedMenu" SubmenuOpened="SpeedMenu_Opened">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xEC4A;" Foreground="{StaticResource IconCyan}" /></MenuItem.Icon>
-                    <MenuItem Header="(velocidad)" IsEnabled="False" />
+                    <MenuItem Header="{l:Tr '(velocidad)'}" IsEnabled="False" />
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="_Instantáneas" x:Name="SnapshotsMenu" SubmenuOpened="SnapshotsMenu_Opened">
+                <MenuItem Header="{l:Tr '_Instantáneas'}" x:Name="SnapshotsMenu" SubmenuOpened="SnapshotsMenu_Opened">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE722;" Foreground="{StaticResource IconGreen}" /></MenuItem.Icon>
-                    <MenuItem Header="(instantáneas)" IsEnabled="False" />
+                    <MenuItem Header="{l:Tr '(instantáneas)'}" IsEnabled="False" />
                 </MenuItem>
             </MenuItem>
 
-            <MenuItem Header="_Pantalla" x:Name="DisplayMenu" SubmenuOpened="DisplayMenu_Opened">
+            <MenuItem Header="{l:Tr '_Pantalla'}" x:Name="DisplayMenu" SubmenuOpened="DisplayMenu_Opened">
                 <!-- Se rellena al abrirse -->
-                <MenuItem Header="(pantalla)" IsEnabled="False" />
+                <MenuItem Header="{l:Tr '(pantalla)'}" IsEnabled="False" />
             </MenuItem>
 
-            <MenuItem Header="_Sonido" x:Name="SoundMenu" SubmenuOpened="SoundMenu_Opened">
+            <MenuItem Header="{l:Tr '_Sonido'}" x:Name="SoundMenu" SubmenuOpened="SoundMenu_Opened">
                 <!-- Se rellena al abrirse -->
-                <MenuItem Header="(sonido)" IsEnabled="False" />
+                <MenuItem Header="{l:Tr '(sonido)'}" IsEnabled="False" />
             </MenuItem>
 
-            <MenuItem Header="_Unidades" x:Name="DrivesMenu" SubmenuOpened="DrivesMenu_Opened">
+            <MenuItem Header="{l:Tr '_Unidades'}" x:Name="DrivesMenu" SubmenuOpened="DrivesMenu_Opened">
                 <!-- Se rellena al abrirse -->
-                <MenuItem Header="(ninguna)" IsEnabled="False" />
+                <MenuItem Header="{l:Tr '(ninguna)'}" IsEnabled="False" />
             </MenuItem>
 
-            <MenuItem Header="_Puertos" x:Name="PortsMenu" SubmenuOpened="PortsMenu_Opened">
+            <MenuItem Header="{l:Tr '_Puertos'}" x:Name="PortsMenu" SubmenuOpened="PortsMenu_Opened">
                 <!-- Se rellena al abrirse -->
-                <MenuItem Header="(puertos)" IsEnabled="False" />
+                <MenuItem Header="{l:Tr '(puertos)'}" IsEnabled="False" />
             </MenuItem>
 
-            <MenuItem Header="A_yuda" x:Name="HelpMenu">
-                <MenuItem Header="_Teclado y atajos" Click="HelpKeyboard_Click">
+            <MenuItem Header="{l:Tr 'A_yuda'}" x:Name="HelpMenu">
+                <MenuItem Header="{l:Tr '_Teclado y atajos'}" Click="HelpKeyboard_Click">
                     <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE765;" Foreground="{StaticResource IconCyan}" /></MenuItem.Icon>
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="_Acerca de" Click="About_Click">
+                <MenuItem Header="{l:Tr '_Acerca de'}" Click="About_Click">
                     <MenuItem.Icon><Image Source="{StaticResource AppIcon}" Width="16" Height="16" /></MenuItem.Icon>
                 </MenuItem>
             </MenuItem>
@@ -125,32 +126,32 @@
 
         <ToolBarTray x:Name="MainToolBar" DockPanel.Dock="Top">
             <ToolBar>
-                <Button x:Name="PowerButton" Style="{StaticResource ToolButton}" Click="PowerToggle_Click" ToolTip="Encender o apagar la máquina">
+                <Button x:Name="PowerButton" Style="{StaticResource ToolButton}" Click="PowerToggle_Click" ToolTip="{l:Tr 'Encender o apagar la máquina'}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock x:Name="PowerGlyph" Style="{StaticResource ToolGlyph}" Text="&#xE7E8;" Foreground="{StaticResource IconRed}" />
-                        <TextBlock x:Name="PowerText" Text="Apagar" />
+                        <TextBlock x:Name="PowerText" Text="{l:Tr 'Apagar'}" />
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource ToolButton}" Click="CtrlAltDel_Click" ToolTip="Ctrl+Alt+Supr: reinicio en caliente">
+                <Button Style="{StaticResource ToolButton}" Click="CtrlAltDel_Click" ToolTip="{l:Tr 'Ctrl+Alt+Supr: reinicio en caliente'}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource ToolGlyph}" Text="&#xE72C;" Foreground="{StaticResource IconYellow}" />
-                        <TextBlock Text="Ctrl+Alt+Supr" />
+                        <TextBlock Text="{l:Tr 'Ctrl+Alt+Supr'}" />
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource ToolButton}" Click="Restart_Click" ToolTip="Apaga y enciende la máquina (aplica la configuración y prepara los discos)">
+                <Button Style="{StaticResource ToolButton}" Click="Restart_Click" ToolTip="{l:Tr 'Apaga y enciende la máquina (aplica la configuración y prepara los discos)'}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource ToolGlyph}" Text="&#xE777;" Foreground="{StaticResource IconYellow}" />
-                        <TextBlock Text="Reiniciar" />
+                        <TextBlock Text="{l:Tr 'Reiniciar'}" />
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource ToolButton}" Click="PauseToggle_Click" ToolTip="Pausar o reanudar la emulación">
+                <Button Style="{StaticResource ToolButton}" Click="PauseToggle_Click" ToolTip="{l:Tr 'Pausar o reanudar la emulación'}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock x:Name="PauseGlyph" Style="{StaticResource ToolGlyph}" Text="&#xE769;" Foreground="{StaticResource IconCyan}" />
-                        <TextBlock x:Name="PauseText" Text="Pausa" />
+                        <TextBlock x:Name="PauseText" Text="{l:Tr 'Pausa'}" />
                     </StackPanel>
                 </Button>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,4,0"
-                            ToolTip="Velocidad de la CPU emulada, del 0 al 100 % de la configurada. El reloj y el sonido siguen a su ritmo (Ctrl+Alt+F2/F3 cambian de 10 en 10; Ctrl+Alt+F1 vuelve al 100 %)">
+                            ToolTip="{l:Tr 'Velocidad de la CPU emulada, del 0 al 100 % de la configurada. El reloj y el sonido siguen a su ritmo (Ctrl+Alt+F2/F3 cambian de 10 en 10; Ctrl+Alt+F1 vuelve al 100 %)'}">
                     <TextBlock Style="{StaticResource ToolGlyph}" Text="&#xEC4A;" Foreground="{StaticResource IconGreen}" />
                     <Slider x:Name="SpeedSlider" Width="130" Minimum="0" Maximum="100" Value="100" VerticalAlignment="Center"
                             SmallChange="1" LargeChange="10" TickFrequency="1" IsSnapToTickEnabled="True"
@@ -158,43 +159,43 @@
                     <TextBlock x:Name="SpeedText" Text="100 %" MinWidth="38" TextAlignment="Right" VerticalAlignment="Center" Margin="4,0,0,0" />
                 </StackPanel>
                 <Separator />
-                <Button Style="{StaticResource ToolButton}" Click="OpenFloppy_Click" ToolTip="Insertar en A: una imagen de la versión o una reciente">
+                <Button Style="{StaticResource ToolButton}" Click="OpenFloppy_Click" ToolTip="{l:Tr 'Insertar en A: una imagen de la versión o una reciente'}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource ToolGlyph}" Text="&#xE74E;" Foreground="{StaticResource IconYellow}" />
-                        <TextBlock Text="Disquete" />
+                        <TextBlock Text="{l:Tr 'Disquete'}" />
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource ToolButton}" Click="EjectFloppy_Click" ToolTip="Expulsar el disquete de A:">
+                <Button Style="{StaticResource ToolButton}" Click="EjectFloppy_Click" ToolTip="{l:Tr 'Expulsar el disquete de A:'}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource ToolGlyph}" Text="&#xE711;" Foreground="{StaticResource IconRed}" />
-                        <TextBlock Text="Expulsar" />
+                        <TextBlock Text="{l:Tr 'Expulsar'}" />
                     </StackPanel>
                 </Button>
                 <Separator />
-                <Button Style="{StaticResource ToolButton}" Click="MuteToggle_Click" ToolTip="Activar o silenciar el sonido">
+                <Button Style="{StaticResource ToolButton}" Click="MuteToggle_Click" ToolTip="{l:Tr 'Activar o silenciar el sonido'}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock x:Name="MuteGlyph" Style="{StaticResource ToolGlyph}" Text="&#xE767;" Foreground="{StaticResource IconCyan}" />
-                        <TextBlock x:Name="MuteText" Text="Sonido" />
+                        <TextBlock x:Name="MuteText" Text="{l:Tr 'Sonido'}" />
                     </StackPanel>
                 </Button>
                 <Separator />
-                <Button Style="{StaticResource ToolButton}" Click="Screenshot_Click" ToolTip="Guardar una captura de la pantalla en PNG (Ctrl+Alt+F6)">
+                <Button Style="{StaticResource ToolButton}" Click="Screenshot_Click" ToolTip="{l:Tr 'Guardar una captura de la pantalla en PNG (Ctrl+Alt+F6)'}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource ToolGlyph}" Text="&#xE722;" Foreground="{StaticResource IconMagenta}" />
-                        <TextBlock Text="Captura" />
+                        <TextBlock Text="{l:Tr 'Captura'}" />
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource ToolButton}" Click="RecordVideo_Click" ToolTip="Grabar o dejar de grabar un vídeo con sonido (Ctrl+Alt+F8)">
+                <Button Style="{StaticResource ToolButton}" Click="RecordVideo_Click" ToolTip="{l:Tr 'Grabar o dejar de grabar un vídeo con sonido (Ctrl+Alt+F8)'}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock x:Name="RecordGlyph" Style="{StaticResource ToolGlyph}" Text="&#xE7C8;" Foreground="{StaticResource IconRed}" />
-                        <TextBlock x:Name="RecordText" Text="Grabar" />
+                        <TextBlock x:Name="RecordText" Text="{l:Tr 'Grabar'}" />
                     </StackPanel>
                 </Button>
                 <Separator />
-                <Button Style="{StaticResource ToolButton}" Click="FullScreen_Click" ToolTip="Pantalla completa (F11)">
+                <Button Style="{StaticResource ToolButton}" Click="FullScreen_Click" ToolTip="{l:Tr 'Pantalla completa (F11)'}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource ToolGlyph}" Text="&#xE740;" Foreground="{StaticResource IconGreen}" />
-                        <TextBlock Text="Pantalla completa" />
+                        <TextBlock Text="{l:Tr 'Pantalla completa'}" />
                     </StackPanel>
                 </Button>
             </ToolBar>
@@ -272,28 +273,28 @@
                         MaxWidth="560" Background="{StaticResource PanelBackground}" BorderBrush="{StaticResource PanelBorder}"
                         BorderThickness="1" CornerRadius="8" Padding="28,24">
                     <StackPanel>
-                        <TextBlock Text="Bienvenido a MS-DOS Memories" Foreground="White" FontSize="20" FontWeight="SemiBold" />
+                        <TextBlock Text="{l:Tr 'Bienvenido a MS-DOS Memories'}" Foreground="White" FontSize="20" FontWeight="SemiBold" />
                         <TextBlock Margin="0,10,0,0" Foreground="{StaticResource MutedText}" FontSize="13" TextWrapping="Wrap"
-                                   Text="Aún no hay ninguna versión de MS-DOS. El emulador no la incluye porque tiene derechos de autor: descárgala de WinWorld y después impórtala." />
+                                   Text="{l:Tr 'Aún no hay ninguna versión de MS-DOS. El emulador no la incluye porque tiene derechos de autor: descárgala de WinWorld y después impórtala.'}" />
                         <TextBlock Margin="0,16,0,6" Foreground="White" FontSize="13" TextWrapping="Wrap"
-                                   Text="1. Descarga los disquetes de 3,5&quot; de la versión que quieras (un .7z)." />
+                                   Text="{l:Tr '1. Descarga los disquetes de 3,5&quot; de la versión que quieras (un .7z).'}" />
                         <Button HorizontalAlignment="Left" Padding="14,5" Click="WelcomeDownload_Click" Cursor="Hand" Focusable="False">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource Glyph}" Text="&#xE774;" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{StaticResource IconCyan}" />
-                                <TextBlock Text="Descargar MS-DOS" VerticalAlignment="Center" />
+                                <TextBlock Text="{l:Tr 'Descargar MS-DOS'}" VerticalAlignment="Center" />
                                 <TextBlock Style="{StaticResource Glyph}" Text="&#xE70D;" FontSize="10" Margin="10,0,0,0" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
                         <TextBlock Margin="0,16,0,6" Foreground="White" FontSize="13" TextWrapping="Wrap"
-                                   Text="2. Importa ese .7z y acepta crear el disco duro: la instalación arranca sola." />
+                                   Text="{l:Tr '2. Importa ese .7z y acepta crear el disco duro: la instalación arranca sola.'}" />
                         <Button HorizontalAlignment="Left" Padding="14,5" Click="ImportFloppies_Click" Cursor="Hand" Focusable="False">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource Glyph}" Text="&#xE8B5;" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{StaticResource IconYellow}" />
-                                <TextBlock Text="Importar disquetes de MS-DOS..." VerticalAlignment="Center" />
+                                <TextBlock Text="{l:Tr 'Importar disquetes de MS-DOS...'}" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
                         <TextBlock Margin="0,18,0,0" Foreground="{StaticResource MutedText}" FontSize="12" TextWrapping="Wrap">
-                            <Run Text="¿Ya tienes una imagen de disco duro con MS-DOS? " /><Hyperlink Click="Settings_Click" Foreground="{StaticResource IconCyan}">Añádela en Configuración</Hyperlink><Run Text="." />
+                            <Run Text="{l:Tr '¿Ya tienes una imagen de disco duro con MS-DOS? '}" /><Hyperlink Click="Settings_Click" Foreground="{StaticResource IconCyan}"><Run Text="{l:Tr 'Añádela en Configuración'}" /></Hyperlink><Run Text="." />
                         </TextBlock>
                     </StackPanel>
                 </Border>
@@ -313,8 +314,8 @@
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE73F;" Margin="0,0,10,0" VerticalAlignment="Center" Foreground="{StaticResource IconGreen}" />
                         <TextBlock Foreground="White" FontSize="14" VerticalAlignment="Center"
-                                   Text="Pantalla completa · F11 o Alt+Intro para salir" />
-                        <Button Content="Salir" Margin="16,0,0,0" Padding="14,3" Click="FullScreen_Click" Focusable="False" Cursor="Hand" />
+                                   Text="{l:Tr 'Pantalla completa · F11 o Alt+Intro para salir'}" />
+                        <Button Content="{l:Tr 'Salir'}" Margin="16,0,0,0" Padding="14,3" Click="FullScreen_Click" Focusable="False" Cursor="Hand" />
                     </StackPanel>
                 </Border>
             </Grid>

@@ -17,7 +17,7 @@ public static class DosTools
         get
         {
             using var stream = typeof(DosTools).Assembly.GetManifestResourceStream("Emu.Machine.Dos.CDPLAY.COM")
-                ?? throw new InvalidOperationException("Falta el recurso CDPLAY.COM.");
+                ?? throw new InvalidOperationException(T("Falta el recurso CDPLAY.COM."));
             var bytes = new byte[stream.Length];
             stream.ReadExactly(bytes);
             return bytes;
@@ -32,7 +32,7 @@ public static class DosTools
     /// </summary>
     public static string? InstallCdPlay(IBlockDevice disk)
     {
-        var volume = FatVolume.Open(disk) ?? throw new IOException("El disco de arranque no tiene un volumen FAT legible.");
+        var volume = FatVolume.Open(disk) ?? throw new IOException(T("El disco de arranque no tiene un volumen FAT legible."));
         bool hasDos = volume.ListDirectory(@"\")!.Any(e => e.IsDirectory && e.Name.Equals("DOS", StringComparison.OrdinalIgnoreCase));
         string path = hasDos ? @"\DOS\" + CdPlayName : @"\" + CdPlayName;
 
@@ -40,7 +40,7 @@ public static class DosTools
         var existing = volume.ReadFile(path);
         if (existing is not null && existing.AsSpan().SequenceEqual(program)) return null;
         bool ok = existing is not null ? volume.OverwriteFile(path, program) : volume.WriteFile(path, program);
-        if (!ok) throw new IOException($"No se pudo copiar {CdPlayName} a C:{path[..path.LastIndexOf('\\')]}\\.");
+        if (!ok) throw new IOException(T($"No se pudo copiar {CdPlayName} a C:{path[..path.LastIndexOf('\\')]}\\."));
         return "C:" + path;
     }
 }

@@ -22,7 +22,7 @@ public static class DiskMaintenance
     /// </summary>
     public static DiskGeometry CreateBlankHardDisk(string path, int sizeMb)
     {
-        if (File.Exists(path)) throw new IOException($"Ya existe {path}.");
+        if (File.Exists(path)) throw new IOException(T($"Ya existe {path}."));
         const int sectors = 63;
         int heads = DiskGeometry.TranslatedHeads(sizeMb * 1024L * 1024L / SectorSize);
         long bytesPerCylinder = (long)heads * sectors * SectorSize;
@@ -78,7 +78,7 @@ public static class DiskMaintenance
             overlay.ReadExactly(header);
             long baseSectors = BinaryPrimitives.ReadInt64LittleEndian(header.AsSpan(8));
             if (baseSectors != image.Length / SectorSize)
-                throw new InvalidDataException("El overlay no corresponde a esta imagen (tamaño distinto).");
+                throw new InvalidDataException(T("El overlay no corresponde a esta imagen (tamaño distinto)."));
 
             var record = new byte[OverlayRecord];
             while (overlay.Position + OverlayRecord <= overlay.Length)

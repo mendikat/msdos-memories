@@ -64,11 +64,11 @@ public sealed class OverlayBlockDevice : IBlockDevice
         _file!.Position = 0;
         _file.ReadExactly(header);
         if (!header.AsSpan(0, 8).SequenceEqual(Magic))
-            throw new InvalidDataException($"{path} no es un fichero overlay válido.");
+            throw new InvalidDataException(T($"{path} no es un fichero overlay válido."));
         long baseSectors = BinaryPrimitives.ReadInt64LittleEndian(header.AsSpan(8));
         if (baseSectors != _base.SectorCount)
             throw new InvalidDataException(
-                $"{path} se creó para una imagen de {baseSectors} sectores y la actual tiene {_base.SectorCount}. Bórralo o restaura la imagen.");
+                T($"{path} se creó para una imagen de {baseSectors} sectores y la actual tiene {_base.SectorCount}. Bórralo o restaura la imagen."));
 
         long records = (_file.Length - HeaderSize) / RecordSize;
         Span<byte> lbaBytes = stackalloc byte[8];

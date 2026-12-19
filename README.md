@@ -77,6 +77,7 @@ de verdad, manejado desde una interfaz de Windows. Puedes unirte a una partida I
 - Capturas PNG, grabación de sonido (WAV) y de vídeo (AVI).
 - 4DOS (completa nombres con Tab y guarda el historial) activado por defecto.
 - Un perfil por versión de DOS.
+- Interfaz en español (por defecto) o en inglés.
 
 ## Galería
 
@@ -416,7 +417,7 @@ vectores al pasar a la HMA). No hace falta ningún TSR ni driver dentro de DOS.
 
 | Proyecto | Contenido |
 |---|---|
-| `src/Emu.Core` | CPU x86 (`X86/`), buses de memoria y E/S (`Bus/`), planificador de eventos (`Timing/`) |
+| `src/Emu.Core` | CPU x86 (`X86/`), buses de memoria y E/S (`Bus/`), planificador de eventos (`Timing/`), idiomas de la interfaz (`Lang.cs`, `EnglishTexts.cs`) |
 | `src/Emu.Hardware` | PIC 8259 ×2, PIT 8254, DMA 8237, teclado 8042, CMOS/RTC, VGA y S3 Trio64, CGA/Tandy/Hercules, tarjetas de sonido y sintetizador SoundFont (`Audio/`), puerto de juegos, UART 16550 (`Serial/`), puerto paralelo |
 | `src/Emu.Storage` | Imágenes de disco, overlay de escritura, geometría CHS, lector FAT12/16, importación de disquetes y archivos comprimidos |
 | `src/Emu.Machine` | BIOS emulado (`Bios/`), redirector de red de DOS (`Dos/`), máquina completa, bucle en tiempo real, renderizado de texto, módem y null-modem por TCP (`Serial/`), red IPX por UDP (`Network/`), impresora a PDF (`Printing/`) |
@@ -437,6 +438,11 @@ dotnet run -c Release --project src/Emu.App
 ```
 
 La configuración vive en `%APPDATA%\MsDosMemories\config.json`. La primera vez se crea a partir de `src/Emu.App/config.default.json`.
+
+El idioma se elige en **Archivo → Configuración → Idioma** (`language` en `config.json`: `Spanish` o `English`) y cambia al
+momento, sin reiniciar la máquina. En el código los textos se escriben en español: `T("...")` o `T($"... {valor}")` en C#
+(`N("...")` en las tablas estáticas) y `{l:Tr '...'}` en XAML. Su traducción va en `src/Emu.Core/EnglishTexts.cs`; los
+tests fallan si falta alguna.
 
 **Compila siempre en Release para jugar.** En Debug la CPU emulada va unas 5 veces más despacio y el sonido se corta; con
 el depurador conectado, unas 4 veces, porque desactiva las optimizaciones aunque la compilación sea Release. En VS Code y

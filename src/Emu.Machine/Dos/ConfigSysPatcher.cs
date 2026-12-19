@@ -18,9 +18,9 @@ public static partial class ConfigSysPatcher
     public static string? EnsureLastDrive(IBlockDevice disk, char needed)
     {
         needed = char.ToUpperInvariant(needed);
-        var volume = FatVolume.Open(disk) ?? throw new InvalidOperationException("El disco de arranque no tiene un volumen FAT legible.");
+        var volume = FatVolume.Open(disk) ?? throw new InvalidOperationException(T("El disco de arranque no tiene un volumen FAT legible."));
         var data = volume.ReadFile(@"\CONFIG.SYS")
-                   ?? throw new InvalidOperationException("No hay CONFIG.SYS en el disco de arranque; añade LASTDRIVE=Z a mano.");
+                   ?? throw new InvalidOperationException(T("No hay CONFIG.SYS en el disco de arranque; añade LASTDRIVE=Z a mano."));
         string text = Encoding.Latin1.GetString(data).TrimEnd('\x1A');
 
         var match = LastDriveLine().Match(text);
@@ -30,7 +30,7 @@ public static partial class ConfigSysPatcher
             ? LastDriveLine().Replace(text, "LASTDRIVE=Z", 1)
             : text.TrimEnd('\r', '\n') + "\r\nLASTDRIVE=Z\r\n";
         if (!volume.OverwriteFile(@"\CONFIG.SYS", Encoding.Latin1.GetBytes(patched)))
-            throw new InvalidOperationException("No se pudo actualizar CONFIG.SYS; añade LASTDRIVE=Z a mano.");
+            throw new InvalidOperationException(T("No se pudo actualizar CONFIG.SYS; añade LASTDRIVE=Z a mano."));
         return match.Success ? $"LASTDRIVE={match.Groups[1].Value.ToUpperInvariant()} → Z" : "LASTDRIVE=Z añadido";
     }
 }

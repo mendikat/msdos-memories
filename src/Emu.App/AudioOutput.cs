@@ -47,7 +47,7 @@ sealed class AudioOutput : IDisposable
         int result = waveOutOpen(out _device, WaveMapper, ref format, IntPtr.Zero, IntPtr.Zero, 0);
         if (result != 0)
         {
-            Error = $"No hay salida de sonido (waveOutOpen: {result}).";
+            Error = T($"No hay salida de sonido (waveOutOpen: {result}).");
             _device = IntPtr.Zero;
             return;
         }

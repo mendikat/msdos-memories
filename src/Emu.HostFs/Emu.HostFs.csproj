@@ -3,4 +3,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Emu.HostFs</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Emu.Core\Emu.Core.csproj" />
+    <Using Include="Emu.Core.Lang" Static="true" />
+  </ItemGroup>
 </Project>

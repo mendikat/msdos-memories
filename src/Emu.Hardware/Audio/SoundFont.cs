@@ -70,7 +70,7 @@ public sealed class SoundFont
         }
         catch (Exception ex) when (ex is EndOfStreamException or IndexOutOfRangeException or ArgumentException or OverflowException)
         {
-            throw new InvalidDataException("El fichero SoundFont está dañado.", ex);
+            throw new InvalidDataException(T("El fichero SoundFont está dañado."), ex);
         }
     }
 
@@ -90,9 +90,9 @@ public sealed class SoundFont
     void Read(Stream stream)
     {
         using var r = new BinaryReader(stream, Encoding.Latin1, leaveOpen: true);
-        if (stream.Length < 12 || Id(r) != "RIFF") throw new InvalidDataException("No es un fichero SoundFont (.sf2).");
+        if (stream.Length < 12 || Id(r) != "RIFF") throw new InvalidDataException(T("No es un fichero SoundFont (.sf2)."));
         long end = Math.Min(stream.Length, r.ReadUInt32() + 8L);
-        if (Id(r) != "sfbk") throw new InvalidDataException("No es un fichero SoundFont (.sf2).");
+        if (Id(r) != "sfbk") throw new InvalidDataException(T("No es un fichero SoundFont (.sf2)."));
 
         var tables = new Dictionary<string, byte[]>();
         while (stream.Position + 8 <= end)
@@ -120,10 +120,10 @@ public sealed class SoundFont
             }
             stream.Position = next;
         }
-        if (Samples.Length == 0) throw new InvalidDataException("La SoundFont no tiene muestras de sonido.");
+        if (Samples.Length == 0) throw new InvalidDataException(T("La SoundFont no tiene muestras de sonido."));
         Name = tables.TryGetValue("INAM", out var name) ? Text(name) : "";
         Build(tables);
-        if (_presets.Count == 0) throw new InvalidDataException("La SoundFont no tiene instrumentos.");
+        if (_presets.Count == 0) throw new InvalidDataException(T("La SoundFont no tiene instrumentos."));
     }
 
     static long Padded(uint size) => size + (size & 1L);
@@ -170,7 +170,7 @@ public sealed class SoundFont
 
     void Build(Dictionary<string, byte[]> tables)
     {
-        byte[] Table(string id) => tables.GetValueOrDefault(id) ?? throw new InvalidDataException($"A la SoundFont le falta la tabla {id}.");
+        byte[] Table(string id) => tables.GetValueOrDefault(id) ?? throw new InvalidDataException(T($"A la SoundFont le falta la tabla {id}."));
         byte[] phdr = Table("phdr"), pbag = Table("pbag"), pgen = Table("pgen"), inst = Table("inst"), ibag = Table("ibag"), igen = Table("igen"), shdr = Table("shdr");
 
         // Cada tabla acaba con un registro de cierre que no cuenta
@@ -181,7 +181,7 @@ public sealed class SoundFont
             int Position(int offset) => (int)Math.Min(BitConverter.ToUInt32(shdr, at + offset), (uint)Samples.Length);
             int type = U16(shdr, at + 44);
             if ((type & 0x8000) != 0) continue; // en la ROM de una tarjeta
-            if ((type & 0x10) != 0) throw new InvalidDataException("Las SoundFont con muestras comprimidas (.sf3) no se admiten: hace falta una .sf2.");
+            if ((type & 0x10) != 0) throw new InvalidDataException(T("Las SoundFont con muestras comprimidas (.sf3) no se admiten: hace falta una .sf2."));
             int start = Position(20), end = Position(24), rate = (int)BitConverter.ToUInt32(shdr, at + 36);
             if (end <= start || rate <= 0) continue;
             int root = shdr[at + 40];

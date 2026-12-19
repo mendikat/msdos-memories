@@ -1,7 +1,8 @@
 <Window x:Class="Emu.App.Dialogs.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Configuración"
+        xmlns:l="clr-namespace:Emu.App"
+        Title="{l:Tr 'Configuración'}"
         Width="820" Height="600" MinWidth="700" MinHeight="520" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner">
     <Window.Resources>
@@ -33,35 +34,35 @@
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE950;" FontSize="13" Margin="0,0,6,0" Foreground="{StaticResource IconGreen}" />
-                        <TextBlock Text="Máquina" />
+                        <TextBlock Text="{l:Tr 'Máquina'}" />
                     </StackPanel>
                 </TabItem.Header>
                 <StackPanel Margin="18,8,18,8" MaxWidth="560" HorizontalAlignment="Left">
-                    <TextBlock Text="PROCESADOR" Style="{StaticResource Caption}" />
+                    <TextBlock Text="{l:Tr 'PROCESADOR'}" Style="{StaticResource Caption}" />
                     <ComboBox x:Name="CpuBox" Width="320" HorizontalAlignment="Left" SelectionChanged="CpuBox_SelectionChanged" />
                     <TextBlock Style="{StaticResource Hint}"
-                               Text="El 386 permite HIMEM, DOS=HIGH, EMM386 y programas de modo protegido. El 8086 sirve para recrear un PC/XT." />
+                               Text="{l:Tr 'El 386 permite HIMEM, DOS=HIGH, EMM386 y programas de modo protegido. El 8086 sirve para recrear un PC/XT.'}" />
 
-                    <TextBlock Text="MEMORIA" Style="{StaticResource Caption}" />
+                    <TextBlock Text="{l:Tr 'MEMORIA'}" Style="{StaticResource Caption}" />
                     <ComboBox x:Name="MemoryBox" Width="160" HorizontalAlignment="Left" />
                     <TextBlock x:Name="MemoryHint" Style="{StaticResource Hint}" />
 
-                    <TextBlock Text="VELOCIDAD" Style="{StaticResource Caption}" />
+                    <TextBlock Text="{l:Tr 'VELOCIDAD'}" Style="{StaticResource Caption}" />
                     <ComboBox x:Name="SpeedBox" Width="320" HorizontalAlignment="Left" SelectionChanged="SpeedBox_SelectionChanged" />
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                         <TextBox x:Name="SpeedText" Width="100" VerticalContentAlignment="Center" TextChanged="SpeedText_TextChanged" />
-                        <TextBlock Text="instrucciones por milisegundo" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{StaticResource MutedText}" />
+                        <TextBlock Text="{l:Tr 'instrucciones por milisegundo'}" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{StaticResource MutedText}" />
                     </StackPanel>
                     <TextBlock Style="{StaticResource Hint}"
-                               Text="Con EMM386 la emulación es más lenta: si la barra de estado muestra menos MIPS de los configurados, el reloj de DOS se retrasa. Baja la velocidad en ese caso." />
+                               Text="{l:Tr 'Con EMM386 la emulación es más lenta: si la barra de estado muestra menos MIPS de los configurados, el reloj de DOS se retrasa. Baja la velocidad en ese caso.'}" />
 
-                    <TextBlock Text="LÍNEA DE ÓRDENES" Style="{StaticResource Caption}" />
-                    <CheckBox x:Name="FourDosBox" Content="Usar 4DOS como intérprete de órdenes" />
+                    <TextBlock Text="{l:Tr 'LÍNEA DE ÓRDENES'}" Style="{StaticResource Caption}" />
+                    <CheckBox x:Name="FourDosBox" Content="{l:Tr 'Usar 4DOS como intérprete de órdenes'}" />
                     <TextBlock Style="{StaticResource Hint}"
-                               Text="Tab completa nombres de fichero y directorio (pulsa Tab otra vez para el siguiente; F7 muestra la lista), ↑/↓ recorren el historial y F1 abre la ayuda. Se instala en C:\4DOS y se pone SHELL= en CONFIG.SYS, en el overlay: la imagen original no cambia. Requiere reiniciar la máquina." />
+                               Text="{l:Tr 'Tab completa nombres de fichero y directorio (pulsa Tab otra vez para el siguiente; F7 muestra la lista), ↑/↓ recorren el historial y F1 abre la ayuda. Se instala en C:\\4DOS y se pone SHELL= en CONFIG.SYS, en el overlay: la imagen original no cambia. Requiere reiniciar la máquina.'}" />
 
                     <TextBlock Style="{StaticResource Hint}"
-                               Text="La tarjeta de vídeo y las de sonido se eligen en los menús Pantalla y Sonido." />
+                               Text="{l:Tr 'La tarjeta de vídeo y las de sonido se eligen en los menús Pantalla y Sonido.'}" />
                 </StackPanel>
             </TabItem>
 
@@ -70,7 +71,7 @@
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE7F4;" FontSize="13" Margin="0,0,6,0" Foreground="{StaticResource IconMagenta}" />
-                        <TextBlock Text="Versiones" />
+                        <TextBlock Text="{l:Tr 'Versiones'}" />
                     </StackPanel>
                 </TabItem.Header>
                 <Grid Margin="12">
@@ -82,24 +83,24 @@
                     <DockPanel Margin="0,0,14,0">
                         <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
                             <Button Style="{StaticResource SmallButton}" Margin="0,0,0,6" HorizontalContentAlignment="Left" Click="NewProfile_Click"
-                                    ToolTip="Añadir una versión eligiendo su imagen de disco duro">
+                                    ToolTip="{l:Tr 'Añadir una versión eligiendo su imagen de disco duro'}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Glyph}" Text="&#xE710;" FontSize="13" Margin="0,0,8,0" Foreground="{StaticResource IconGreen}" />
-                                    <TextBlock Text="Añadir versión..." />
+                                    <TextBlock Text="{l:Tr 'Añadir versión...'}" />
                                 </StackPanel>
                             </Button>
                             <Button Style="{StaticResource SmallButton}" Margin="0,0,0,6" HorizontalContentAlignment="Left" Click="DuplicateProfile_Click"
-                                    ToolTip="Copia la versión seleccionada (con las mismas imágenes)">
+                                    ToolTip="{l:Tr 'Copia la versión seleccionada (con las mismas imágenes)'}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Glyph}" Text="&#xE8C8;" FontSize="13" Margin="0,0,8,0" Foreground="{StaticResource IconCyan}" />
-                                    <TextBlock Text="Duplicar" />
+                                    <TextBlock Text="{l:Tr 'Duplicar'}" />
                                 </StackPanel>
                             </Button>
                             <Button Style="{StaticResource SmallButton}" Margin="0" HorizontalContentAlignment="Left" Click="DeleteProfile_Click"
-                                    ToolTip="Quita la versión de la lista (las imágenes no se borran)">
+                                    ToolTip="{l:Tr 'Quita la versión de la lista (las imágenes no se borran)'}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Glyph}" Text="&#xE74D;" FontSize="13" Margin="0,0,8,0" Foreground="{StaticResource IconRed}" />
-                                    <TextBlock Text="Eliminar" />
+                                    <TextBlock Text="{l:Tr 'Eliminar'}" />
                                 </StackPanel>
                             </Button>
                         </StackPanel>
@@ -108,37 +109,37 @@
 
                     <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
                         <StackPanel x:Name="ProfilePanel">
-                            <TextBlock Text="NOMBRE (como aparece en el menú Versión)" Style="{StaticResource Caption}" Margin="0,0,0,4" />
+                            <TextBlock Text="{l:Tr 'NOMBRE (como aparece en el menú Versión)'}" Style="{StaticResource Caption}" Margin="0,0,0,4" />
                             <TextBox x:Name="ProfileName" TextChanged="ProfileName_TextChanged" />
 
-                            <TextBlock Text="IMAGEN DEL DISCO DURO (C:)" Style="{StaticResource Caption}" />
+                            <TextBlock Text="{l:Tr 'IMAGEN DEL DISCO DURO (C:)'}" Style="{StaticResource Caption}" />
                             <DockPanel>
-                                <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Margin="6,0,0,0" Click="NewDisk_Click" ToolTip="Crear un disco duro nuevo vacío">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Margin="6,0,0,0" Click="NewDisk_Click" ToolTip="{l:Tr 'Crear un disco duro nuevo vacío'}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE710;" FontSize="12" Margin="0,0,6,0" Foreground="{StaticResource IconGreen}" />
-                                        <TextBlock Text="Nuevo..." />
+                                        <TextBlock Text="{l:Tr 'Nuevo...'}" />
                                     </StackPanel>
                                 </Button>
                                 <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Margin="6,0,0,0" Click="BrowseDisk_Click">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE838;" FontSize="12" Margin="0,0,6,0" Foreground="{StaticResource IconYellow}" />
-                                        <TextBlock Text="Examinar..." />
+                                        <TextBlock Text="{l:Tr 'Examinar...'}" />
                                     </StackPanel>
                                 </Button>
                                 <TextBox x:Name="HardDiskPath" VerticalContentAlignment="Center" TextChanged="HardDiskPath_TextChanged" />
                             </DockPanel>
                             <TextBlock x:Name="HardDiskInfo" Style="{StaticResource Hint}" />
 
-                            <TextBlock Text="IMÁGENES DE DISQUETE (A:)" Style="{StaticResource Caption}" />
+                            <TextBlock Text="{l:Tr 'IMÁGENES DE DISQUETE (A:)'}" Style="{StaticResource Caption}" />
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Margin="6,0,0,0">
-                                    <Button Style="{StaticResource SmallButton}" Margin="0,0,0,6" Click="AddFloppy_Click" ToolTip="Añadir imágenes de disquete">
+                                    <Button Style="{StaticResource SmallButton}" Margin="0,0,0,6" Click="AddFloppy_Click" ToolTip="{l:Tr 'Añadir imágenes de disquete'}">
                                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE710;" FontSize="12" Foreground="{StaticResource IconGreen}" />
                                     </Button>
-                                    <Button Style="{StaticResource SmallButton}" Margin="0,0,0,6" Click="RemoveFloppy_Click" ToolTip="Quitar de la lista">
+                                    <Button Style="{StaticResource SmallButton}" Margin="0,0,0,6" Click="RemoveFloppy_Click" ToolTip="{l:Tr 'Quitar de la lista'}">
                                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE738;" FontSize="12" Foreground="{StaticResource IconRed}" />
                                     </Button>
-                                    <Button Style="{StaticResource SmallButton}" Margin="0,0,0,6" Click="MoveFloppyUp_Click" ToolTip="Subir">
+                                    <Button Style="{StaticResource SmallButton}" Margin="0,0,0,6" Click="MoveFloppyUp_Click" ToolTip="{l:Tr 'Subir'}">
                                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE70E;" FontSize="12" Foreground="{StaticResource IconCyan}" />
                                     </Button>
                                 </StackPanel>
@@ -146,9 +147,9 @@
                             </DockPanel>
 
                             <CheckBox x:Name="BootFloppyBox" Margin="0,12,0,0" Click="BootFloppyBox_Click"
-                                      Content="Insertar el primer disquete al encender (para instalar desde disquetes)" />
+                                      Content="{l:Tr 'Insertar el primer disquete al encender (para instalar desde disquetes)'}" />
                             <TextBlock Style="{StaticResource Hint}"
-                                       Text="Como en un PC real, el BIOS arranca desde A: si hay un disquete arrancable y, si no, desde C:. Cuando C: ya arranca por sí mismo, esta opción se desactiva sola." />
+                                       Text="{l:Tr 'Como en un PC real, el BIOS arranca desde A: si hay un disquete arrancable y, si no, desde C:. Cuando C: ya arranca por sí mismo, esta opción se desactiva sola.'}" />
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
@@ -159,20 +160,37 @@
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Glyph}" Text="&#xEDA2;" FontSize="13" Margin="0,0,6,0" Foreground="{StaticResource IconYellow}" />
-                        <TextBlock Text="Discos" />
+                        <TextBlock Text="{l:Tr 'Discos'}" />
                     </StackPanel>
                 </TabItem.Header>
                 <StackPanel Margin="18,8,18,8" MaxWidth="600" HorizontalAlignment="Left">
-                    <TextBlock Text="ESCRITURAS EN LAS IMÁGENES" Style="{StaticResource Caption}" />
+                    <TextBlock Text="{l:Tr 'ESCRITURAS EN LAS IMÁGENES'}" Style="{StaticResource Caption}" />
                     <RadioButton x:Name="ModeOverlay" GroupName="Mode" Margin="0,4,0,0"
-                                 Content="Overlay (recomendado): los cambios se guardan aparte; la imagen original no se toca" />
+                                 Content="{l:Tr 'Overlay (recomendado): los cambios se guardan aparte; la imagen original no se toca'}" />
                     <RadioButton x:Name="ModeWriteThrough" GroupName="Mode" Margin="0,8,0,0"
-                                 Content="Directa: los cambios se escriben en la imagen" />
+                                 Content="{l:Tr 'Directa: los cambios se escriben en la imagen'}" />
                     <RadioButton x:Name="ModeDiscard" GroupName="Mode" Margin="0,8,0,0"
-                                 Content="Descartar: los cambios se pierden al apagar la máquina" />
+                                 Content="{l:Tr 'Descartar: los cambios se pierden al apagar la máquina'}" />
                     <TextBlock Style="{StaticResource Hint}" Margin="0,12,0,0"
-                               Text="Con overlay puedes volver al estado original o pasar los cambios a la imagen desde Unidades → C: disco duro." />
+                               Text="{l:Tr 'Con overlay puedes volver al estado original o pasar los cambios a la imagen desde Unidades → C: disco duro.'}" />
                     <TextBlock x:Name="OverlayDirText" Style="{StaticResource Hint}" />
+                </StackPanel>
+            </TabItem>
+
+            <!-- IDIOMA -->
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE774;" FontSize="13" Margin="0,0,6,0" Foreground="{StaticResource IconCyan}" />
+                        <TextBlock Text="{l:Tr 'Idioma'}" />
+                    </StackPanel>
+                </TabItem.Header>
+                <StackPanel Margin="18,8,18,8" MaxWidth="560" HorizontalAlignment="Left">
+                    <!-- En los dos idiomas, para encontrarlo sin entender el otro -->
+                    <TextBlock Text="IDIOMA / LANGUAGE" Style="{StaticResource Caption}" />
+                    <ComboBox x:Name="LanguageBox" Width="220" HorizontalAlignment="Left" />
+                    <TextBlock Style="{StaticResource Hint}"
+                               Text="{l:Tr 'Cambia los menús, los diálogos y los avisos del emulador. MS-DOS y sus programas siguen en el idioma de sus discos. Si solo se cambia el idioma, la máquina no se reinicia.'}" />
                 </StackPanel>
             </TabItem>
         </TabControl>
@@ -182,8 +200,8 @@
             <DockPanel>
                 <TextBlock x:Name="ErrorText" Foreground="{StaticResource IconYellow}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Content="Aceptar y reiniciar" MinWidth="130" IsDefault="True" Click="Ok_Click" Margin="0,0,8,0" />
-                    <Button Content="Cancelar" MinWidth="90" IsCancel="True" />
+                    <Button Content="{l:Tr 'Aceptar y reiniciar'}" MinWidth="130" IsDefault="True" Click="Ok_Click" Margin="0,0,8,0" />
+                    <Button Content="{l:Tr 'Cancelar'}" MinWidth="90" IsCancel="True" />
                 </StackPanel>
             </DockPanel>
         </Border>

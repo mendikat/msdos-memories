@@ -326,7 +326,7 @@ sealed class AviRecorder : IAudioTap, IDisposable
             {
                 Finish();
                 _part++;
-                Path = Screenshots.UniquePath(_folder, $"{_stem} - parte {_part}", ".avi");
+                Path = Screenshots.UniquePath(_folder, T($"{_stem} - parte {_part}"), ".avi");
                 Open(Path);
             }
         }

@@ -29,7 +29,7 @@ public static class ArchiveDrive
     public static string Prepare(string archivePath, string cacheRoot)
     {
         var info = new FileInfo(archivePath);
-        if (!info.Exists) throw new FileNotFoundException($"No existe {archivePath}", archivePath);
+        if (!info.Exists) throw new FileNotFoundException(T($"No existe {archivePath}"), archivePath);
         string folder = FolderFor(archivePath, cacheRoot);
         string stampPath = folder + ".origen";
         string stamp = $"{info.FullName}|{info.Length}|{info.LastWriteTimeUtc.Ticks}";

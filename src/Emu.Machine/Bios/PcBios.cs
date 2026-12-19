@@ -439,7 +439,7 @@ public sealed partial class PcBios
 
     void Int18()
     {
-        WriteString("No hay ningún disco de arranque. Revisa la versión en la configuración.\r\n");
+        WriteString(T("No hay ningún disco de arranque. Revisa la versión en la configuración.\r\n"));
     }
 
     void WriteString(string text)

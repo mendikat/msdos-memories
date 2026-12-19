@@ -26,4 +26,7 @@
     <!-- Disquetes de instalación de MS-DOS que se distribuyen con la aplicación (menú Disquete A:) -->
     <None Include="..\..\disquetes\**\*" Link="disquetes\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <Using Include="Emu.Core.Lang" Static="true" />
+  </ItemGroup>
 </Project>
